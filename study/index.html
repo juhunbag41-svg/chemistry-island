@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시험 메이트</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--sub:#667085;--ac:#3b6cf6;--ok:#16a34a;--bad:#dc2626;--bd:#e4e7ec}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b2030;--tx:#e8ebf2;--sub:#98a2b3;--ac:#7c9cff;--ok:#4ade80;--bad:#f87171;--bd:#2c3347}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Noto Sans KR",sans-serif}
+main{max-width:760px;margin:0 auto;padding:12px 16px 80px}
+nav{position:sticky;top:0;background:var(--bg);display:flex;gap:6px;padding:10px 16px;max-width:760px;margin:0 auto;z-index:2}
+nav button{flex:1}
+section,.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin:12px 0}
+h1{font-size:20px;margin:8px 0}h2{font-size:16px;margin:0 0 8px}h3{font-size:14px;margin:10px 0 4px}
+button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;cursor:pointer}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+button.on{border-color:var(--ac);color:var(--ac);font-weight:600}
+button.danger{color:var(--bad)}
+input,textarea,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px;width:100%}
+label{display:block;font-size:13px;color:var(--sub);margin:8px 0 2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1;min-width:110px}
+.sub{color:var(--sub);font-size:13px}
+.bar{height:8px;background:var(--bd);border-radius:4px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--ac)}
+.chk{display:flex;gap:8px;align-items:center;padding:6px 0}.chk input{width:auto}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--bd);margin-right:4px}
+.warn{color:var(--bad);font-size:13px}
+.ch{display:block;width:100%;text-align:left;margin:6px 0}
+.ch.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 15%,var(--card))}
+.ch.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 15%,var(--card))}
+details summary{cursor:pointer;color:var(--sub)}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main id="app"></main>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KEY="examMate.v1", BLOCK=30, INTERVALS=[1,3,7,14,30];
+const DEF=()=>({exams:[],questions:[],wrong:{},stats:{},settings:{model:"claude-sonnet-5-5",key:""}});
+let S=load();
+function load(){try{const o=JSON.parse(localStorage.getItem(KEY)||"{}");return Object.assign(DEF(),o,{settings:Object.assign(DEF().settings,o.settings||{})})}catch(e){return DEF()}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const uid=()=>Math.random().toString(36).slice(2,10);
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const today=()=>ymd(new Date());
+const parseD=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parseD(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diff=(a,b)=>Math.round((parseD(b)-parseD(a))/864e5);
+const ukey=(subj,unit)=>subj+"/"+unit;
+
+/* ---------- 계획 알고리즘 ----------
+ 가중치 = (6 - 자신도) × 정답률 보정(0.5~1.5). 정답률은 3문제 이상 풀었을 때만 반영.
+ 단원 간 블록을 번갈아 배치(인터리빙)하고, 시험 전날은 전 범위 모의고사로 둔다. */
+function weight(exam,u){
+  let w=6-u.conf;
+  const st=S.stats[ukey(exam.subject,u.name)];
+  if(st&&st.t>=3)w*=1.5-st.c/st.t;
+  return Math.max(0.5,w);
+}
+function dayList(from,examDate){const a=[];for(let d=from;d<examDate;d=addDays(d,1))a.push(d);return a}
+function allocate(exam,total){
+  const ws=exam.units.map(u=>weight(exam,u)),sum=ws.reduce((a,b)=>a+b,0);
+  const raw=ws.map(w=>total*w/sum),n=raw.map(Math.floor);
+  let left=total-n.reduce((a,b)=>a+b,0);
+  raw.map((r,i)=>[r-Math.floor(r),i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0){n[i]++;left--}});
+  return n;
+}
+function interleave(exam,counts){
+  const order=exam.units.map((u,i)=>i).sort((a,b)=>weight(exam,exam.units[b])-weight(exam,exam.units[a]));
+  const rest=counts.slice(),out=[];
+  while(rest.some(x=>x>0))order.forEach(i=>{if(rest[i]>0){rest[i]--;out.push(exam.units[i].name)}});
+  return out;
+}
+function layout(days,cap,studyUnits,hasMock){
+  // studyUnits: 순서가 정해진 블록 이름 배열. 반환: {plan, overflow}
+  const plan=[];let k=0;
+  days.forEach((date,i)=>{
+    const blocks=[];
+    if(hasMock&&i===days.length-1){for(let j=0;j<cap;j++)blocks.push({id:uid(),unit:"전 범위 모의고사·최종 복습",type:"mock",done:false})}
+    else for(let j=0;j<cap&&k<studyUnits.length;j++)blocks.push({id:uid(),unit:studyUnits[k++],type:"study",done:false});
+    plan.push({date,blocks});
+  });
+  return {plan,overflow:studyUnits.length-k};
+}
+function makePlan(exam){
+  const days=dayList(today(),exam.date);
+  if(!days.length||!exam.units.length){exam.plan=[];exam.overflow=0;return}
+  const cap=Math.max(1,Math.floor(exam.minutes/BLOCK)),hasMock=days.length>1;
+  const total=(hasMock?days.length-1:days.length)*cap;
+  const r=layout(days,cap,interleave(exam,allocate(exam,total)),hasMock);
+  exam.plan=r.plan;exam.overflow=0;
+}
+function replan(exam){
+  const t=today(),days=dayList(t,exam.date);
+  const pending=[];
+  (exam.plan||[]).forEach(d=>d.blocks.forEach(b=>{if(b.type==="study"&&!b.done)pending.push(b.unit)}));
+  const past=(exam.plan||[]).filter(d=>d.date<t).map(d=>({date:d.date,blocks:d.blocks.filter(b=>b.done)}));
+  const cur=(exam.plan||[]).filter(d=>d.date>=t).map(d=>({date:d.date,blocks:d.blocks.filter(b=>b.done)}));
+  if(!days.length){exam.plan=past.concat(cur);return}
+  const cap=Math.max(1,Math.floor(exam.minutes/BLOCK)),hasMock=days.length>1;
+  const r=layout(days,cap,pending,hasMock);
+  // 오늘 이미 끝낸 블록은 유지
+  const doneToday=(cur.find(d=>d.date===t)||{blocks:[]}).blocks;
+  if(r.plan[0])r.plan[0].blocks=doneToday.concat(r.plan[0].blocks);
+  exam.plan=past.concat(r.plan);exam.overflow=r.overflow;
+}
+function progress(exam){let a=0,b=0;(exam.plan||[]).forEach(d=>d.blocks.forEach(x=>{b++;if(x.done)a++}));return [a,b]}
+
+/* ---------- 퀴즈 / 복습 ---------- */
+let tab="plan",Q=null;
+function dueIds(){const t=today();return Object.keys(S.wrong).filter(id=>S.wrong[id].due<=t&&S.questions.some(q=>q.id===id))}
+function record(q,ok){
+  const k=ukey(q.subject,q.unit),st=S.stats[k]||(S.stats[k]={c:0,t:0});
+  st.t++;if(ok)st.c++;
+  const w=S.wrong[q.id];
+  if(!ok)S.wrong[q.id]={box:0,due:addDays(today(),1)};
+  else if(w){w.box++;if(w.box>=INTERVALS.length)delete S.wrong[q.id];else w.due=addDays(today(),INTERVALS[w.box])}
+  save();
+}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function startQuiz(list,label){
+  if(!list.length){alert("풀 문제가 없어요.");return}
+  Q={list,i:0,ok:0,picked:null,label};render();
+}
+
+/* ---------- AI 문제 생성 (사용자 본인의 API 키, 브라우저에서 직접 호출) ---------- */
+async function generate(subject,unit,n,level,notes){
+  if(!S.settings.key)throw new Error("설정 탭에서 API 키를 먼저 입력하세요.");
+  const prompt=`고등학생 시험 대비용 4지선다 문제를 ${n}개 만들어 주세요.
+과목: ${subject}
+단원: ${unit}
+난이도: ${level}
+${notes?"추가 요청/출제 범위: "+notes:""}
+규칙:
+- 계산 문제는 풀이 과정을 해설에 단계별로 쓰고, 숫자를 직접 다시 검산한 뒤 정답을 정할 것.
+- 선택지는 정확히 4개, 정답은 0~3 중 하나의 번호. 정답이 한 개뿐이어야 함.
+- 아래 JSON 배열만 출력(설명·마크다운 금지):
+[{"q":"문제","choices":["①","②","③","④"],"answer":0,"exp":"해설"}]`;
+  const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{
+    "content-type":"application/json","x-api-key":S.settings.key,"anthropic-version":"2023-06-01",
+    "anthropic-dangerous-direct-browser-access":"true"},
+    body:JSON.stringify({model:S.settings.model,max_tokens:6000,messages:[{role:"user",content:prompt}]})});
+  if(!r.ok)throw new Error("API 오류 "+r.status+": "+(await r.text()).slice(0,200));
+  const j=await r.json(),txt=(j.content||[]).map(c=>c.text||"").join("");
+  const a=txt.indexOf("["),b=txt.lastIndexOf("]");
+  if(a<0||b<0)throw new Error("응답에서 문제 목록을 찾지 못했어요.");
+  const arr=JSON.parse(txt.slice(a,b+1));
+  const ok=arr.filter(x=>x&&typeof x.q==="string"&&Array.isArray(x.choices)&&x.choices.length===4&&Number.isInteger(x.answer)&&x.answer>=0&&x.answer<4);
+  return ok.map(x=>({id:uid(),subject,unit,q:x.q,choices:x.choices.map(String),answer:x.answer,exp:String(x.exp||""),src:"ai"}));
+}
+
+const SAMPLE=[
+ ["기체 법칙","온도가 일정할 때 기체의 부피를 2배로 늘리면 압력은?",["2배","1/2배","4배","변하지 않는다"],1,"보일 법칙: PV=일정이므로 V가 2배이면 P는 1/2배."],
+ ["기체 법칙","압력이 일정할 때 절대온도가 300 K에서 600 K가 되면 부피는?",["1/2배","변하지 않는다","2배","4배"],2,"샤를 법칙: V/T=일정. T가 2배이면 V도 2배."],
+ ["기체 법칙","0.50 mol 이상 기체의 부피는? (273 K, 1 atm, R=0.082 atm·L/(mol·K))",["5.6 L","11.2 L","22.4 L","44.8 L"],1,"V=nRT/P=0.50×0.082×273/1≈11.2 L."],
+ ["기체 법칙","전체 압력 3 atm인 혼합 기체에서 N₂의 몰분율이 0.4일 때 N₂의 부분 압력은?",["0.4 atm","1.2 atm","1.8 atm","2.6 atm"],1,"돌턴 법칙: P_N₂=X×P전체=0.4×3=1.2 atm."],
+ ["용액의 총괄성","비휘발성 용질을 용매에 녹이면 용액의 끓는점은?",["낮아진다","높아진다","변하지 않는다","용질에 관계없이 100 ℃가 된다"],1,"증기 압력이 내려가므로 더 높은 온도에서 끓는다(끓는점 오름). ΔTb=i·Kb·m."],
+ ["용액의 총괄성","0.1 m 포도당 수용액과 0.1 m NaCl 수용액(i≈2) 중 끓는점 오름이 큰 쪽은?",["포도당 수용액","NaCl 수용액","같다","알 수 없다"],1,"ΔTb=i·Kb·m에서 m과 Kb가 같으면 i가 큰 NaCl 쪽이 더 크다."],
+].map(([unit,q,choices,answer,exp])=>({id:"s"+uid(),subject:"화학",unit,q,choices,answer,exp,src:"sample"}));
+
+/* ---------- 화면 ---------- */
+function render(){
+  $("#nav").innerHTML=[["plan","계획"],["quiz","문제"],["set","설정"]].map(([k,n])=>`<button class="${tab===k?"on":""}" data-act="tab" data-k="${k}">${n}</button>`).join("");
+  $("#app").innerHTML=tab==="plan"?viewPlan():tab==="quiz"?viewQuiz():viewSet();
+}
+function viewPlan(){
+  const t=today();let h="<h1>시험 메이트</h1>";
+  const items=[];
+  S.exams.forEach(e=>{const d=(e.plan||[]).find(x=>x.date===t);if(d)d.blocks.forEach(b=>items.push({e,b}))});
+  const due=dueIds().length;
+  h+=`<section><h2>오늘 할 일 <span class="sub">${t}</span></h2>`;
+  if(!items.length&&!due)h+=`<p class="sub">오늘 예정된 학습이 없어요.</p>`;
+  items.forEach(({e,b})=>{h+=`<label class="chk"><input type="checkbox" data-act="tog" data-e="${e.id}" data-b="${b.id}" ${b.done?"checked":""}><span><span class="tag">${esc(e.subject)}</span>${esc(b.unit)} <span class="sub">${BLOCK}분</span></span></label>`});
+  if(due)h+=`<div class="chk"><span>🔁 오늘 복습할 오답 <b>${due}</b>개</span><button class="p" data-act="review">복습 시작</button></div>`;
+  h+="</section>";
+  S.exams.slice().sort((a,b)=>a.date<b.date?-1:1).forEach(e=>{
+    const [a,b]=progress(e),d=diff(t,e.date);
+    h+=`<div class="card"><div class="row"><h2 style="flex:3">${esc(e.subject)} <span class="tag">${d>0?"D-"+d:d===0?"오늘":"종료"}</span></h2><span class="sub">${esc(e.date)} · 하루 ${e.minutes}분</span></div>
+    <div class="bar"><i style="width:${b?100*a/b:0}%"></i></div><div class="sub">${a}/${b} 블록 완료</div>`;
+    if(e.overflow>0)h+=`<p class="warn">시간 부족: 블록 ${e.overflow}개를 못 넣었어요. 하루 공부 시간을 늘리거나 범위를 줄여 보세요.</p>`;
+    h+=`<h3>단원 (자신도 1~5 · 정답률)</h3>`;
+    e.units.forEach(u=>{const st=S.stats[ukey(e.subject,u.name)];h+=`<div class="sub">${esc(u.name)} · ${u.conf}${st?` · ${Math.round(100*st.c/st.t)}% (${st.c}/${st.t})`:""}</div>`});
+    h+=`<details><summary>전체 일정</summary>`;
+    (e.plan||[]).forEach(dd=>{h+=`<div class="sub"><b>${dd.date}</b> ${dd.blocks.map(x=>(x.done?"✓":"·")+esc(x.unit)).join(" / ")}</div>`});
+    h+=`</details><div class="row" style="margin-top:8px"><button data-act="replan" data-e="${e.id}">남은 일정 재조정</button><button class="danger" data-act="delexam" data-e="${e.id}">삭제</button></div></div>`;
+  });
+  h+=`<section><h2>시험 추가</h2>
+  <label>과목</label><input id="xs" placeholder="예: 화학">
+  <div class="row"><div><label>시험일</label><input id="xd" type="date"></div><div><label>하루 공부 가능 시간(분)</label><input id="xm" type="number" value="120" min="30" step="30"></div></div>
+  <label>단원 (한 줄에 하나: 단원명, 자신도 1~5)</label><textarea id="xu" rows="5" placeholder="기체 법칙, 2&#10;용액의 총괄성, 4"></textarea>
+  <p class="sub">자신도가 낮을수록, 문제를 많이 틀릴수록 더 많은 시간이 배정돼요.</p>
+  <button class="p" data-act="addexam">계획 만들기</button></section>`;
+  return h;
+}
+function viewQuiz(){
+  if(Q){
+    if(Q.i>=Q.list.length){
+      return `<h1>결과</h1><section><h2>${esc(Q.label)}</h2><p>${Q.list.length}문제 중 <b>${Q.ok}</b>개 정답 (${Math.round(100*Q.ok/Q.list.length)}%)</p><p class="sub">틀린 문제는 오답노트에 들어가 1·3·7·14·30일 간격으로 다시 나와요.</p><button class="p" data-act="endquiz">확인</button></section>`;
+    }
+    const q=Q.list[Q.i],p=Q.picked;
+    let h=`<h1>${esc(Q.label)} <span class="sub">${Q.i+1}/${Q.list.length}</span></h1><section><div class="tag">${esc(q.subject)} · ${esc(q.unit)}</div><p>${esc(q.q)}</p>`;
+    q.choices.forEach((c,i)=>{const cl=p===null?"":i===q.answer?"ok":i===p?"no":"";h+=`<button class="ch ${cl}" data-act="pick" data-i="${i}" ${p!==null?"disabled":""}>${"①②③④"[i]} ${esc(c)}</button>`});
+    if(p!==null){
+      h+=`<p><b>${p===q.answer?"정답!":"오답"}</b></p><p>${esc(q.exp)}</p>`;
+      if(q.src==="ai")h+=`<p class="sub">AI가 만든 문제는 틀릴 수 있어요. 이상하면 교과서·노트와 대조하고 삭제하세요.</p>`;
+      h+=`<div class="row"><button class="p" data-act="next">${Q.i+1<Q.list.length?"다음":"결과 보기"}</button><button class="danger" data-act="delq">이 문제 삭제</button></div>`;
+    }
+    return h+`</section><button data-act="endquiz">그만두기</button>`;
+  }
+  const pairs=[...new Set(S.questions.map(q=>ukey(q.subject,q.unit)))];
+  const known=new Set();S.exams.forEach(e=>{known.add(e.subject);});
+  let h=`<h1>문제</h1><section><h2>풀기</h2><p class="sub">문제 은행 ${S.questions.length}개 · 오늘 복습할 오답 ${dueIds().length}개</p>
+  <div class="row"><select id="qsel"><option value="">전체</option>${pairs.map(p=>`<option>${esc(p)}</option>`).join("")}</select><input id="qn" type="number" value="10" min="1" max="50"></div>
+  <div class="row" style="margin-top:8px"><button class="p" data-act="solve">퀴즈 시작</button><button data-act="review">오답 복습</button>${S.questions.length?"":`<button data-act="sample">예시 문제 불러오기</button>`}</div></section>
+  <section><h2>AI로 문제 만들기</h2>
+  <div class="row"><div><label>과목</label><input id="gs" list="dl" placeholder="화학"></div><div><label>단원</label><input id="gu" placeholder="용액의 총괄성"></div></div>
+  <datalist id="dl">${[...known].map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+  <div class="row"><div><label>개수</label><input id="gn" type="number" value="5" min="1" max="15"></div><div><label>난이도</label><select id="gl"><option>기본</option><option>중간</option><option>어려움(서술·계산 응용)</option></select></div></div>
+  <label>추가 요청 (선택)</label><input id="gx" placeholder="예: 그래프 해석 위주, 교과서 3단원 범위">
+  <p class="sub" id="gst">${S.settings.key?"":"설정 탭에서 API 키를 입력해야 해요."}</p>
+  <button class="p" data-act="gen">생성</button></section>`;
+  return h;
+}
+function viewSet(){
+  return `<h1>설정</h1><section><h2>Claude API 키</h2>
+  <p class="sub">문제 생성에만 쓰여요. 키는 이 브라우저의 localStorage에만 저장되고 외부 서버로 보내지 않아요(Anthropic API 호출 제외). 공용 PC에서는 입력하지 마세요.</p>
+  <label>API 키</label><input id="sk" type="password" value="${esc(S.settings.key)}" autocomplete="off">
+  <label>모델</label><input id="sm" value="${esc(S.settings.model)}">
+  <button class="p" data-act="savekey" style="margin-top:8px">저장</button></section>
+  <section><h2>백업</h2><p class="sub">모든 데이터는 이 브라우저에만 있어요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 내보내세요.</p>
+  <div class="row"><button data-act="export">내보내기(JSON)</button><button data-act="import">가져오기</button><button class="danger" data-act="reset">전체 초기화</button></div>
+  <input type="file" id="imp" accept=".json" hidden></section>`;
+}
+
+/* ---------- 이벤트 ---------- */
+document.addEventListener("click",async ev=>{
+  const el=ev.target.closest("[data-act]");if(!el)return;
+  const a=el.dataset.act,D=el.dataset;
+  if(a==="tab"){tab=D.k;Q=null}
+  else if(a==="tog"){return void toggle(D.e,D.b,el.checked)}
+  else if(a==="addexam"){
+    const subject=$("#xs").value.trim(),date=$("#xd").value,minutes=Math.max(30,+$("#xm").value||120);
+    const units=$("#xu").value.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{
+      const m=l.match(/^(.*?)[,，\s]+([1-5])$/);return m?{name:m[1].trim(),conf:+m[2]}:{name:l.replace(/[,，]+$/,""),conf:3}});
+    if(!subject||!date||!units.length)return alert("과목, 시험일, 단원을 입력하세요.");
+    if(date<=today())return alert("시험일은 내일 이후여야 해요.");
+    const e={id:uid(),subject,date,minutes,units};makePlan(e);S.exams.push(e);save();
+  }
+  else if(a==="replan"){const e=S.exams.find(x=>x.id===D.e);if(e){replan(e);save()}}
+  else if(a==="delexam"){if(!confirm("이 시험 계획을 삭제할까요?"))return;S.exams=S.exams.filter(x=>x.id!==D.e);save()}
+  else if(a==="sample"){S.questions.push(...SAMPLE);save()}
+  else if(a==="solve"){
+    const sel=$("#qsel").value,n=Math.max(1,+$("#qn").value||10);
+    const pool=S.questions.filter(q=>!sel||ukey(q.subject,q.unit)===sel);
+    return void startQuiz(shuffle(pool).slice(0,n),sel||"전체 퀴즈");
+  }
+  else if(a==="review"){tab="quiz";const ids=new Set(dueIds());return void startQuiz(shuffle(S.questions.filter(q=>ids.has(q.id))),"오답 복습")}
+  else if(a==="pick"){const q=Q.list[Q.i];Q.picked=+D.i;const ok=Q.picked===q.answer;if(ok)Q.ok++;record(q,ok)}
+  else if(a==="next"){Q.i++;Q.picked=null}
+  else if(a==="endquiz"){Q=null}
+  else if(a==="delq"){const q=Q.list[Q.i];S.questions=S.questions.filter(x=>x.id!==q.id);delete S.wrong[q.id];save();Q.list.splice(Q.i,1);Q.picked=null;if(Q.ok>0&&false)Q.ok--}
+  else if(a==="gen"){
+    const subject=$("#gs").value.trim(),unit=$("#gu").value.trim();
+    if(!subject||!unit)return alert("과목과 단원을 입력하세요.");
+    const st=$("#gst");st.textContent="생성 중… (10~30초)";el.disabled=true;
+    try{
+      const qs=await generate(subject,unit,Math.min(15,Math.max(1,+$("#gn").value||5)),$("#gl").value,$("#gx").value.trim());
+      if(!qs.length)throw new Error("유효한 문제가 없었어요. 다시 시도해 보세요.");
+      S.questions.push(...qs);save();return void startQuiz(qs,subject+" · "+unit);
+    }catch(e){st.textContent="실패: "+e.message;el.disabled=false;return}
+  }
+  else if(a==="savekey"){S.settings.key=$("#sk").value.trim();S.settings.model=$("#sm").value.trim()||"claude-sonnet-5-5";save();alert("저장했어요.")}
+  else if(a==="export"){
+    const blob=new Blob([JSON.stringify(S)],{type:"application/json"}),u=URL.createObjectURL(blob),l=document.createElement("a");
+    l.href=u;l.download="exam-mate-backup.json";l.click();URL.revokeObjectURL(u);return;
+  }
+  else if(a==="import"){$("#imp").click();return}
+  else if(a==="reset"){if(!confirm("모든 데이터를 지울까요? 되돌릴 수 없어요."))return;S=DEF();save()}
+  render();
+});
+document.addEventListener("change",ev=>{
+  if(ev.target.id!=="imp")return;
+  const f=ev.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{const o=JSON.parse(r.result);if(!o||typeof o!=="object"||!Array.isArray(o.exams))throw 0;S=Object.assign(DEF(),o,{settings:Object.assign(DEF().settings,o.settings||{})});save();render()}catch(e){alert("올바른 백업 파일이 아니에요.")}};
+  r.readAsText(f);
+});
+function toggle(eid,bid,v){
+  const e=S.exams.find(x=>x.id===eid);if(!e)return;
+  e.plan.forEach(d=>d.blocks.forEach(b=>{if(b.id===bid)b.done=v}));save();render();
+}
+render();
+</script>
+</body>
+</html>
