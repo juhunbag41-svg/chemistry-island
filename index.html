@@ -50,6 +50,17 @@
   #whd{background:#6cc070;color:#fff;font-weight:bold;padding:8px 16px;font-size:17px;display:flex;justify-content:space-between;align-items:center;text-shadow:1px 1px 0 #3f8f48}
   #wx{background:#e86a6a;color:#fff;border:2px solid #a83a3a;border-radius:10px;font-weight:bold;cursor:pointer;font-family:inherit}
   #wb{padding:14px 18px;overflow:auto;max-height:470px;font-size:14px;line-height:1.6}
+  /* 레이드 문제 풀이 패널(도킹): PC 는 오른쪽, 좁은 폭에서 게이지는 이름·값 한 줄 + 막대 아랫줄 */
+  #win.dock{left:auto;right:8px;top:96px;transform:none;width:340px!important;max-height:470px}
+  #win.dock #whd{font-size:14px;padding:5px 10px}
+  #win.dock #wb{max-height:424px;padding:8px 10px;font-size:13px;line-height:1.5}
+  #win.dock .bar{flex-wrap:wrap;gap:0 6px;margin:5px 0}
+  #win.dock .bar span{width:auto;flex:1;min-width:0}
+  #win.dock .bar b{width:auto!important;font-size:12px}
+  #win.dock .bar .track{order:3;flex:0 0 100%;width:100%}
+  #win.dock .note{padding:5px 8px;margin:4px 0}
+  #win.dock .btn{font-size:13px;padding:3px 10px}
+  #win.dock .dockhide{display:none}
   .btn{font:inherit;font-size:14px;font-weight:bold;background:#ffd36b;color:#6a3a10;border:2px solid #b8832a;border-radius:12px;padding:4px 14px;cursor:pointer;box-shadow:0 2px 0 #b8832a;margin:2px}
   .btn:hover{filter:brightness(1.07)}
   .btn.on{background:#8fd694;border-color:#3f8f48;box-shadow:0 2px 0 #3f8f48;color:#1d4a22}
@@ -111,6 +122,14 @@
   .mob .rec{flex-wrap:wrap}
   .mob input[type=range]{width:100%;min-width:140px;height:34px}
   .mob #wb canvas{max-width:100%;height:auto}
+  /* 모바일 도킹 패널: 세로는 조작부 바로 위의 아래 시트, 가로는 방향 패드와 버튼 사이 아래 가운데 */
+  .mob #win.dock{z-index:20;transform:none;left:6px;right:6px;top:auto;bottom:calc(var(--ctrl) + 6px);width:auto!important;max-height:37vh}
+  .mob #win.dock #whd{padding:2px 8px;font-size:13px}
+  .mob #win.dock #wx{min-width:34px;min-height:30px;width:34px;height:30px;padding:0}
+  .mob #win.dock #wb{max-height:calc(37vh - 38px);font-size:13px;padding:6px 8px}
+  .landscape #win.dock{left:calc(var(--pad) + 36px);right:calc(var(--act) + 112px);bottom:6px;max-height:60vh}
+  .landscape #win.dock #wb{max-height:calc(60vh - 38px)}
+  .mob.raiddock #mobcap{display:none!important}
   .mob .bar span{width:76px}.mob .bar b{width:96px;font-size:12px}
   .mob #start h1{font-size:36px}.mob #start p{font-size:13px;padding:0 14px}.mob #start .btn{font-size:20px;min-height:52px;padding:8px 30px}
   .portrait{--pad:150px;--act:96px}
@@ -1140,10 +1159,17 @@ let curWin=null;
 function openWin(title,build,w=560){
   $("wt").textContent=title;curWin={build};$("win").style.width=w+"px";$("win").style.display="block";refreshWin();
 }
-function refreshWin(){if(!curWin)return;const b=$("wb");b.innerHTML="";curWin.build(b)}
-function closeWin(){curWin=null;$("win").style.display="none"}
+function refreshWin(){if(!curWin)return;const b=$("wb"),y=b.scrollTop,keep=!!curWin.dock;b.innerHTML="";curWin.build(b);dockApply();if(keep)b.scrollTop=y}
+function closeWin(){curWin=null;$("win").style.display="none";dockApply()}
+// 레이드 문제 풀이 구간의 장치 창은 화면을 덮지 않고 옆(모바일은 아래)에 붙는 패널이 된다. 패널이 떠 있는 동안에는 캐릭터를 움직일 수 있다.
+// 모집·결과 화면은 기존처럼 가운데 창이다.
+function dockApply(){
+  const d=!!(curWin&&curWin.raid&&NET.ok&&NET.be&&actRaid(NET.raid)&&isMem(NET.raid)&&raidProblemOpen());
+  if(curWin)curWin.dock=d;$("win").classList.toggle("dock",d);document.documentElement.classList.toggle("raiddock",d);
+}
+const blockingWin=()=>!!curWin&&!curWin.dock;
 $("wx").onclick=closeWin;
-const busy=()=>!!dl||!!curWin||fade.dir!==0||!started||scene==="cut";
+const busy=()=>!!dl||blockingWin()||fade.dir!==0||!started||scene==="cut";
 function toast(m,ms=3200){const t=$("toast");t.textContent=m;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.opacity=0,ms)}
 function stepper(get,set,min,max,fmtf,onch){
   const w=el("span","row"),m=el("button","btn sm","−"),p=el("button","btn sm","+"),v=el("b","",fmtf(get()));
@@ -2187,11 +2213,12 @@ function btRaidSync(){
     BT.mons.length=0;BT.haz.length=0;BT.shots.length=0;BT.drops.length=0;BT.bolts.length=0;BT.bands.length=0;
     BT.combat=raidIsAttack(r);
     if(BT.combat&&curWin&&curWin.raid)closeWin();
+    else if(!BT.combat)raidAutoOpen();
     btSay(BT.combat?`⚔ ${BT_STG[r.st].name} — 공격을 피하세요!`:`🧪 ${BT_STG[r.st].name} — 문제 풀이 시간`,3.2);
   }else if(BT.combat!==raidIsAttack(r)){
     BT.combat=raidIsAttack(r);
      if(!BT.combat){btFlushPendingGas(r);BT.mons.length=0;BT.haz.length=0;BT.shots.length=0;BT.bands.length=0;BT.bolts.length=0;BT.sched.length=0;BT.cur=null;BT.rec=false;BT.pcol=null;BT.roll=0;BT.bossAnimT=0;BT.bossAnimKind="";
-      if(curWin&&curWin.raid)closeWin();btSay("🧪 정령이 지쳤어요! 이제 문제를 풀어 진정시켜요. R을 눌러 장치를 조작하세요.",4)}
+      raidAutoOpen();btSay("🧪 정령이 지쳤어요! 문제를 풀어요",3.5)}
     else{BT.nj=0;BT.nh=0;BT.nv=0;BT.np=0;BT.sched.length=0;BT.cur=null;BT.rec=false;BT.pcol=null;BT.nextIn=BT_PAT[r.st]?.first||0;btSay("⚔ 정령이 다시 날뛰어요! 체력을 더 낮추세요.",3)}
   }else if(!BT.combat&&r.st==="p3"&&BT.pendingGas.length)btFlushPendingGas(r);
   return true;
@@ -2544,15 +2571,16 @@ function btOverlay(){
   if(!BT.on)return;
   const W=960,H=600;
   // 모바일(세로)은 캔버스를 가운데 기준으로 잘라 보여 주므로, 표시를 화면 가장자리가 아니라 내 캐릭터 기준 위치에 그린다.
-  const mobUI=document.documentElement.classList.contains("mob"),cx=mobUI?(P.x-cam.x)*SC:W/2,py=(P.y-cam.y)*SC;
+  const mobUI=document.documentElement.classList.contains("mob"),cx=mobUI?(P.x-cam.x)*SC:curWin&&curWin.dock?306:W/2,py=(P.y-cam.y)*SC;   // PC 도킹 패널이 떠 있으면 안내를 왼쪽 보이는 영역의 가운데에 둔다
   const yWave=mobUI?py-158:96,yBan=mobUI?py-94:170,yWin=mobUI?py-58:204,yDn=mobUI?py-30:300,yHeart=mobUI?py+118:516,yInfo=mobUI?py+142:538;
+  if(mobUI&&curWin&&curWin.dock)return;   // 모바일에서 풀이 패널이 떠 있으면 전투 표시는 숨긴다(좁은 화면에서 겹침 방지)
   if(BT.flash>0){const a=BT.flash/.25*.28,gr=ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.85);gr.addColorStop(0,"rgba(255,60,40,0)");gr.addColorStop(1,`rgba(255,60,40,${a.toFixed(2)})`);ctx.fillStyle=gr;ctx.fillRect(0,0,W,H)}
   ctx.textAlign="center";ctx.font=`bold 15px ${FONT}`;ctx.lineJoin="round";
   for(const f of BT.fx){if(!f.txt)continue;const sx=(f.x-cam.x)*SC,sy=(f.y-cam.y)*SC-f.t*40;ctx.globalAlpha=Math.max(0,1-f.t/.9);ctx.lineWidth=4;ctx.strokeStyle="rgba(40,25,20,.9)";ctx.strokeText(f.txt,sx,sy);ctx.fillStyle=f.col;ctx.fillText(f.txt,sx,sy);ctx.globalAlpha=1}
   // 단계·웨이브 표시(위 가운데)와 안내 문구
   ctx.font=`bold 17px ${FONT}`;ctx.lineWidth=4;ctx.strokeStyle="rgba(40,25,20,.9)";ctx.fillStyle="#fff7d6";
   let wt;
-  if(BT.raidMode){const sh=BT.winOpen?" · 🛡 장치 창 사용 중":"";wt=`${BT.combat?"⚔ 공격":"🧪 풀이"} · ${(BT_STG[BT.stage]||{}).name||""} · 남은 적 ${BT.mons.length}${BT.combat?" · 회피/Space 구르기":" · R 장치 창"}${sh}`}
+  if(BT.raidMode){const sh=BT.winOpen&&!(curWin&&curWin.dock)?" · 🛡 장치 창 사용 중":"";wt=`${BT.combat?"⚔ 공격":"🧪 풀이"} · ${(BT_STG[BT.stage]||{}).name||""} · 남은 적 ${BT.mons.length}${BT.combat?" · 회피/Space 구르기":" · R 장치 창"}${sh}`}
   else{const left=BT.win?0:BT.mons.length+Math.max(0,BT.q.length-BT.qi);wt=BT.win?"🍲 레이드 전투 승리!":BT.wState==="break"&&BT.wave===0?"곧 시작해요…":`⚔ 웨이브 ${BT.wave}/${BT_WAVES.length}${BT.wState==="fight"?` · 남은 적 ${left}`:""}`}
   ctx.strokeText(wt,cx,yWave);ctx.fillText(wt,cx,yWave);
   if(BT.raidMode&&BT.combat&&NET.raid){
@@ -2584,7 +2612,7 @@ function btOverlay(){
     ctx.font=`bold ${mobUI?15:17}px ${FONT}`;ctx.lineWidth=4;ctx.strokeStyle="rgba(40,25,20,.9)";
     let pt,pc;
     const solveIn=NET.be&&NET.raid?Math.max(0,Math.ceil((NET.raid.t0-NET.be.now())/1000)):0;
-    if(!BT.combat){pt="🧪 문제 풀이 시간 — R을 눌러 화학 장치를 조작하세요";pc="#9de8b0"}
+    if(!BT.combat){pt=curWin&&curWin.dock?"🧪 문제 풀이 시간 — 패널에서 조작해요 (R: 접기)":"🧪 문제 풀이 시간 — R(장치 버튼)로 패널 펴기";pc="#9de8b0"}
     else if(NET.raid&&raidBossOf(NET.raid).hp<=RAID_BOSS_GATE){pt="✨ 정령이 지쳤어요 — 문제 풀이를 여는 중";pc="#ffe08a"}
     else if(BT.rec){pt="🛡 숨을 고르며 계속 공격하세요 — 정령 체력이 문턱에 도달하면 문제 풀이가 열려요";pc="#8ee08e"}
     else if(BT.pcol){const k=BT_P3COL.indexOf(BT.pcol);pt=`다음 탄: ${BT_P3NAME[k]} (${["동그라미","네모","십자"][k]})`;pc=BT.pcol}
@@ -2655,7 +2683,7 @@ function enterPlaza(){
 }
 function exitPlaza(){
   const first=!!(S.flags.intro&&!S.flags.tutDone);   // 튜토리얼을 마치고 처음 내 섬으로 가는 길
-  fadeTo(()=>{netLeave();if(first){S.flags.tutDone=1;lastOut=START_POS.slice()}scene="out";P.x=lastOut[0];P.y=lastOut[1];P.dir=0;camSnap();$("hint").textContent=HINT_OUT;updatePlazaHud();
+  fadeTo(()=>{if(curWin&&curWin.raid)closeWin();netLeave();if(first){S.flags.tutDone=1;lastOut=START_POS.slice()}scene="out";P.x=lastOut[0];P.y=lastOut[1];P.dir=0;camSnap();$("hint").textContent=HINT_OUT;updatePlazaHud();
     if(first){toast("🏝️ 내 연구 섬에 도착했어요!\n서쪽 연구 공간의 돌턴 박사에게 말을 걸어 보세요. (E)",5000);save()}});
 }
 function plazaSupply(){
@@ -3042,7 +3070,7 @@ function raidTick(dt){
 }
 function netRaid(v){
   NET.raid=v||null;
-  const r=NET.raid,sig=r?r.seq+":"+r.st+":"+rMem(r).join(",")+":"+(r.p3&&r.p3.sup?JSON.stringify(r.p3.sup):"")+":"+(r.p3&&r.p3.use?JSON.stringify(r.p3.use):"")+":"+(r.p3&&r.p3.prop&&r.p3.prop[NET.uid]?1:0):"none";   // 내 제안이 생기거나(확정으로) 사라지면 창을 다시 만들어 칸의 숫자를 서버 값에 맞춘다   // 캡슐 분배가 바뀌면 창도 다시 만든다
+  const r=NET.raid,sig=r?r.seq+":"+r.st+":"+(r.phase||"")+":"+rMem(r).join(",")+":"+(r.p3&&r.p3.sup?JSON.stringify(r.p3.sup):"")+":"+(r.p3&&r.p3.use?JSON.stringify(r.p3.use):"")+":"+(r.p3&&r.p3.prop&&r.p3.prop[NET.uid]?1:0):"none";   // 내 제안이 생기거나(확정으로) 사라지면 창을 다시 만들어 칸의 숫자를 서버 값에 맞춘다   // 캡슐 분배가 바뀌면 창도 다시 만든다
   if(sig!==RD.sig){RD.sig=sig;if(curWin&&curWin.raid)refreshWin()}
   else if(curWin&&curWin.raid&&RD.liveFn)RD.liveFn();
   updatePlazaHud();
@@ -3093,18 +3121,31 @@ function lbar(label,w=150){
   tr.append(fi);row.append(sp,tr,val);val.style.width=w+"px";
   return{row,set:(text,pct,col)=>{val.textContent=text;fi.style.width=clamp(pct,2,100)+"%";if(col)fi.style.background=col}};
 }
+// 문제 풀이가 열리는 순간 장치 패널을 자동으로 연다. 대화 중이거나 다른 창을 보고 있으면 끼어들지 않고 R 로 열게 안내한다.
+function raidAutoOpen(){
+  if(!NET.ok||!isMem(NET.raid)||!raidProblemOpen())return;
+  if(curWin&&curWin.raid){refreshWin();return}
+  if(dl||curWin){toast("🧪 문제 풀이가 열렸어요. R(장치 버튼)로 패널을 여세요.",3200);return}
+  winRaid();
+}
 function winRaid(){
+  if(curWin&&curWin.raid&&curWin.dock)return;   // 이미 패널이 떠 있으면 다시 만들지 않는다
   if(!NET.ok){toast("아직 광장에 연결 중이에요. 잠시만요!");return}
   if(!raidProblemOpen()){toast("⚔ 정령 체력을 25%까지 낮추면 문제 풀이가 열려요.",2600);return}
   RD.add={u:0,a:0};RD.v3={n2:0,o2:0,he:0};
-  openWin("🍲 폭주하는 솥 골렘 (레이드)",raidBuild,680);curWin.raid=true;
+  openWin("🍲 폭주하는 솥 골렘 (레이드)",raidBuild,680);curWin.raid=true;dockApply();
+}
+// 도킹 패널에서는 긴 설명을 접어 두어 게이지와 조작 버튼이 바로 보이게 한다(펼친 상태는 다시 그려도 유지).
+function raidGuide(html){
+  const r=NET.raid;if(!(r&&actRaid(r)&&isMem(r)&&raidProblemOpen(r)))return el("div","note",html);
+  const d=el("details","note",`<summary>📘 설명 보기</summary>${html}`);d.open=!!RD.guideOpen;d.ontoggle=()=>{RD.guideOpen=d.open};return d;
 }
 function memList(r){return rMem(r).map(u=>`${rname(r,u)}${u===NET.uid?"(나)":""}`).join(", ")}
 function raidBuild(b){
   const r=NET.raid,live=[];RD.liveFn=()=>live.forEach(f=>f());
   if(!NET.ok){b.append(el("div","empty","광장에 연결 중이에요…"));return}
   if(!r){
-    b.append(el("div","note","솥 골렘이 끓어 넘치기 직전이에요! 힘을 합쳐 세 단계를 넘기면 진정시킬 수 있어요.<br>각 단계는 <b>정령 공격 → 체력을 25%까지 낮추기 → 화학 문제</b> 순서로 진행돼요. 정령 가까이 다가가면 자동으로 공격하고, 구르기(Space/터치 버튼)로 패턴을 피하세요. 체력 문턱에 도달하면 R 버튼으로 장치를 열어 문제를 풀어요.<br>① <b>증기 방어막</b> — 용질을 넣어 증기 압력을 낮추기<br>② <b>과열 제어</b> — 압력 밸브로 끓는점을 조절하고 냉각 펌프로 열원을 식혀 끓어 넘침 막기 (두 장치를 함께 쓰면 더 빨리 안정화!)<br>③ <b>가스 과압</b> — 목표 분압에 맞게 기체를 섞기<br>혼자서도 할 수 있지만 3명 이상이면 더 재미있어요. (최대 8명)"));
+    b.append(el("div","note","솥 골렘이 끓어 넘치기 직전이에요! 힘을 합쳐 세 단계를 넘기면 진정시킬 수 있어요.<br>각 단계는 <b>정령 공격 → 체력을 25%까지 낮추기 → 화학 문제</b> 순서로 진행돼요. 정령 가까이 다가가면 자동으로 공격하고, 구르기(Space/터치 버튼)로 패턴을 피하세요. 체력 문턱에 도달하면 장치 패널이 자동으로 열려요(R·장치 버튼: 접기/펴기). 패널을 띄운 채 움직일 수 있어요.<br>① <b>증기 방어막</b> — 용질을 넣어 증기 압력을 낮추기<br>② <b>과열 제어</b> — 압력 밸브로 끓는점을 조절하고 냉각 펌프로 열원을 식혀 끓어 넘침 막기 (두 장치를 함께 쓰면 더 빨리 안정화!)<br>③ <b>가스 과압</b> — 목표 분압에 맞게 기체를 섞기<br>혼자서도 할 수 있지만 3명 이상이면 더 재미있어요. (최대 8명)"));
     const sel=el("select"),levels=[["easy","쉬움 · 여유로운 공격, 짧은 안정화, 간단한 목표"],["normal","보통 · 기본 난이도"],["hard","어려움 · 빠른 공격, 까다로운 화학 목표"]];
     for(const[v,label]of levels){const o=el("option","",label);o.value=v;o.selected=v==="normal";sel.append(o)}
     const row=el("div","row"),bt=el("button","btn","레이드 모집 시작");row.append(el("span","sub","난이도"),sel,bt);bt.onclick=()=>raidOpen(sel.value);b.append(row,el("div","note",raidRecordHtml()));return;
@@ -3139,15 +3180,15 @@ function raidBuild(b){
   }
   const mine=isMem(r);
   if(!mine)b.append(el("div","note","👀 구경 중이에요. 참가자만 조작할 수 있어요."));
-  b.append(el("div","note",`🎚 난이도: <b>${raidDifficulty(r).label}</b> · 단계마다 목표 압력·열원 속도·기체 조합이 달라져요.`));
-  if(raidProblemOpen(r))b.append(el("div","note","🧪 문제 풀이 시간이에요. 목표를 달성하면 다음 공격 구간으로 넘어가요."));
+  b.append(el("div","note dockhide",`🎚 난이도: <b>${raidDifficulty(r).label}</b> · 단계마다 목표 압력·열원 속도·기체 조합이 달라져요.`));
+  if(raidProblemOpen(r))b.append(el("div","note dockhide","🧪 문제 풀이 시간이에요. 목표를 달성하면 다음 공격 구간으로 넘어가요."));
   // 솥 불안정도: 모든 단계에서 같은 게이지. 가득 차거나 제한 시간이 끝나면 실패한다.
   {const bI=lbar("솥 불안정도",200);b.append(bI.row);
     live.push(()=>{const d=RD.danger,[sr,sg,sb]=steamRGB(d);bI.set(`${Math.round(d*100)}%${d>=.85?" ⚠ 위험!":""}`,d*100,`rgb(${sr},${sg},${sb})`)})}
   if(r.st==="p1"){
     head.textContent="① 증기 방어막 — 증기 압력을 낮춰라";
     const goal=p1GoalP(r),keep=Math.round(100*(1-p1GoalX(r)));
-    b.append(el("div","note",`솥에는 물 ${potG(r.N||1)} g이 들어 있어요. 비휘발성 용질을 녹이면 물의 몰분율이 줄어 증기 압력이 내려가요(라울의 법칙: 줄어드는 비율 ΔP/P° = 용질의 몰분율). 증기 압력을 <b>${f2(goal)} mmHg 이하</b>(25 ℃ 물의 증기 압력 ${P0} mmHg의 ${keep}%)로 낮추세요. 난이도 ${raidDifficulty(r).label} 목표예요.<br>🍬 설탕 1스푼 = 입자 0.1 mol · 🧂 소금 1스푼 = Na⁺·Cl⁻ 입자 0.2 mol`));
+    b.append(raidGuide(`솥에는 물 ${potG(r.N||1)} g이 들어 있어요. 비휘발성 용질을 녹이면 물의 몰분율이 줄어 증기 압력이 내려가요(라울의 법칙: 줄어드는 비율 ΔP/P° = 용질의 몰분율). 증기 압력을 <b>${f2(goal)} mmHg 이하</b>(25 ℃ 물의 증기 압력 ${P0} mmHg의 ${keep}%)로 낮추세요. 난이도 ${raidDifficulty(r).label} 목표예요.<br>🍬 설탕 1스푼 = 입자 0.1 mol · 🧂 소금 1스푼 = Na⁺·Cl⁻ 입자 0.2 mol`));
     const bP=lbar("증기 압력",190),bX=lbar("용질 입자",190),tm=el("div","note");b.append(bP.row,bX.row,tm);
     live.push(()=>{const s=p1State(NET.raid),goal=p1GoalP(NET.raid);bP.set(`${f2(s.P)} / ${f2(goal)} mmHg`,s.P/P0*100,s.P<=goal?"#6bc16b":"#e8802a");bX.set(`${f2(s.part)} mol (X=${f2(s.X)})`,s.part/(.3*(NET.raid.N||1))*100,"#6fd0ea");tm.textContent=clock()});
     if(mine){
@@ -3177,7 +3218,7 @@ function raidBuild(b){
     if(rows)b.append(el("div","",`<table><tr><th>이름</th><th>설탕</th><th>소금</th></tr>${rows}</table>`));
   }else if(r.st==="p2"){
     head.textContent="② 과열 제어 — 끓어 넘침을 막아라";
-    b.append(el("div","note",`열원 온도가 올라요. <b>열원 온도가 끓는점을 넘는 과열이 누적 ${raidDifficulty(r).overheat}초</b> 이어지면 끓어 넘치고, <b>외부 압력이 ${PBURST.toFixed(1)} atm</b>을 넘으면 솥이 터져요. 각자 압력 밸브(한 칸 +0.1 atm, 최대 ${VMAX}칸)로 팀의 압력을 맞춰 끓는점을 조절하고, 냉각 펌프(8초 가동·6초 재충전)로 열원을 식혀 보세요.
+    b.append(raidGuide(`열원 온도가 올라요. <b>열원 온도가 끓는점을 넘는 과열이 누적 ${raidDifficulty(r).overheat}초</b> 이어지면 끓어 넘치고, <b>외부 압력이 ${PBURST.toFixed(1)} atm</b>을 넘으면 솥이 터져요. 각자 압력 밸브(한 칸 +0.1 atm, 최대 ${VMAX}칸)로 팀의 압력을 맞춰 끓는점을 조절하고, 냉각 펌프(8초 가동·6초 재충전)로 열원을 식혀 보세요.
       <details style="margin-top:4px"><summary style="cursor:pointer;font-weight:bold">📘 끓는점 오름 · 압력 · 끓어 넘침, 무엇이 다를까?</summary>
       • <b>용질 때문에 오르는 끓는점</b>(끓는점 오름): ΔTb = i·Kb·m. 1단계에서 넣은 용질의 양이 정하고, 밸브로는 바꿀 수 없어요.<br>
       • <b>압력 때문에 바뀌는 끓는점</b>: 외부 압력이 오르면 끓는점도 올라요(클라우지우스–클라페롱).<br>
@@ -3214,7 +3255,7 @@ function raidBuild(b){
   }else if(r.st==="p3"&&r.p3&&r.p3.need){
     head.textContent="③ 가스 과압 — 분압을 맞춰라";
     const need=r.p3.need;
-    b.append(el("div","note",`10 L 용기(300 K)에 기체 캡슐(1 mol)을 넣어요. 이 조건에서 <b>기체 1 mol의 압력은 ${f2(RT)} atm</b>이에요 (P = nRT/V). 목표 <b>분압</b>에 정확히 맞게 캡슐 수를 정하세요. 각자 <b>제안</b>을 적고 누군가 <b>함께 넣기</b>를 누르면 모든 제안이 한꺼번에 들어가요. 확정하는 사이에 제안이 바뀌면 취소돼요. <b>하나라도 넘기면 폭발</b>하고, 한 번 넣은 캡슐은 되돌릴 수 없어요. 여분의 캡슐이 섞여 있으니 팀원끼리 상의하세요!`));
+    b.append(raidGuide(`10 L 용기(300 K)에 기체 캡슐(1 mol)을 넣어요. 이 조건에서 <b>기체 1 mol의 압력은 ${f2(RT)} atm</b>이에요 (P = nRT/V). 목표 <b>분압</b>에 정확히 맞게 캡슐 수를 정하세요. 각자 <b>제안</b>을 적고 누군가 <b>함께 넣기</b>를 누르면 모든 제안이 한꺼번에 들어가요. 확정하는 사이에 제안이 바뀌면 취소돼요. <b>하나라도 넘기면 폭발</b>하고, 한 번 넣은 캡슐은 되돌릴 수 없어요. 여분의 캡슐이 섞여 있으니 팀원끼리 상의하세요!`));
     const bars={};
     for(const[k,nm,col]of GAS){bars[k]=lbar(nm+" 분압",230);b.append(bars[k].row)}
     const bt_=lbar("전체 압력",230);b.append(bt_.row);
@@ -3553,7 +3594,7 @@ addEventListener("keydown",e=>{
     if(e.code==="KeyH"){curWin&&$("wt").textContent.includes("도움말")?closeWin():winHelp();return}
   }
   if(scene==="plaza"&&!e.repeat&&plazaKey(e.code))return;
-  if(curWin||fade.dir)return;
+  if(blockingWin()||fade.dir)return;
   keys[e.code]=true;
   if(!e.repeat&&(e.code==="KeyE"||e.code==="Space"||e.code==="Enter")&&target)target.act();
 });
@@ -3665,7 +3706,8 @@ function place(){
   if(!st.aw)return;
   const cc=scene==="cut"?[VW/2,VH/2]:[P.x-cam.x,P.y-cam.y];   // 컷신은 화면 중앙 고정
   const z=st.z,W=960*z,H=600*z,px=cc[0]*3*z,py=cc[1]*3*z;
-  const tx=Math.min(0,Math.max(st.aw-W,st.aw/2-px)),ty=Math.min(0,Math.max(st.ah-H,st.ah/2-py));
+  const docked=root.classList.contains("raiddock"),ah=st.ah-(docked?document.getElementById("win").offsetHeight+6:0),focus=docked?.7:.5;   // 아래 패널이 가린 만큼 위쪽 보이는 영역의 가운데에 캐릭터를 둔다
+  const tx=Math.min(0,Math.max(st.aw-W,st.aw/2-px)),ty=Math.min(0,Math.max(ah-H,ah*focus-py));
   const s=`translate(${Math.round(tx)}px,${Math.round(ty)}px)`;if(s!==lastT){cv.style.transform=s;lastT=s}
 }
 function layout(){
@@ -3687,7 +3729,7 @@ layout();
 // ---- 매 프레임: 플레이어 중심으로 캔버스 이동, 현재 행동 대상 표시, 대화·창이 열려 있으면 가로 화면의 조작 UI 숨김
 (function loop(){
   if(st.mob)place();
-  const busy=!!(dl||curWin);
+  const busy=!!(dl||blockingWin());
   root.classList.toggle("ui-busy",busy);root.classList.toggle("playing",!!started);
   let txt="";
   if(st.ctl&&started&&!busy&&target){try{txt=typeof target.label==="function"?target.label():target.label}catch(_){}}
