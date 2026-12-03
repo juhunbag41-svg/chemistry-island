@@ -124,10 +124,14 @@ function person3(o){const g=group(),body=group(0,0,0,g),shirt=new THREE.MeshLamb
   return{g,body,legs,arms,shirt,phase:0}}
 const hero=person3({top:SHIRTS[0],bottom:"#3d5a80",skin:"#ffd9b8",hair:"#7a4a2a"});
 const dalton=person3({top:"#3a5aa0",bottom:"#3a3a48",skin:"#f6d5b5",hair:"#d8d8e0",coat:1,hat:1});
+// 시점이 돌면 캐릭터가 건물·나무 뒤에 숨을 수 있다. 가려진 부분(몸통·머리)은 밝은 실루엣으로 비쳐 보이게 한다.
+{const ghost=new THREE.MeshBasicMaterial({color:"#ffe9a8",depthWrite:false,depthFunc:THREE.GreaterDepth,fog:false});
+  hero.g.traverse(o=>{if(o.isMesh)o.renderOrder=2});
+  for(const m of hero.body.children.filter(o=>o.isMesh).slice(0,3)){const s=new THREE.Mesh(m.geometry,ghost);s.position.copy(m.position);s.rotation.copy(m.rotation);s.scale.copy(m.scale);s.renderOrder=1;hero.body.add(s)}}
 const YAW=[0,-Math.PI/2,Math.PI/2,Math.PI];   // 2D 방향 0아래 1왼 2오른 3위
-function animate(c,wx,wy,dir,moving,dt,t){
-  c.g.position.set(wx/16,0,wy/16);let d=YAW[dir]-c.g.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));c.g.rotation.y+=d*Math.min(1,dt*14);
-  if(moving)c.phase+=dt*11;const s=moving?Math.sin(c.phase):0;
+function animate(c,wx,wy,dir,moving,dt,t,face){
+  c.g.position.set(wx/16,0,wy/16);let d=(face==null?YAW[dir]:face)-c.g.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));c.g.rotation.y+=d*Math.min(1,dt*14);
+  if(moving)c.phase+=dt*(c===hero&&P.running?17:11);const s=moving?Math.sin(c.phase):0;
   c.legs[0].rotation.x=s*.8;c.legs[1].rotation.x=-s*.8;c.arms[0].rotation.x=-s*.7;c.arms[1].rotation.x=s*.7;c.body.position.y=moving?Math.abs(s)*.06:Math.sin(t*2)*.012}
 
 // ---------- 섬에 내려놓은 장식 ----------
@@ -195,6 +199,35 @@ function drawRoom(dt){
 }
 const handles=s=>s==="out"||!!(CUR&&CUR.id===s);
 
+// ---------- 시점 ----------
+// 섬에서는 카메라가 걷는 방향 뒤를 따라 돈다. 방향키는 화면 기준이고, 키 조합이 바뀌는 순간에만 새 방향을 정하므로 누르고 있으면 곧게 간다.
+// V(또는 오른쪽 아래 버튼)로 시점을 고정하면 지금 각도에서 멈추고, 방향키는 그 화면 기준으로만 움직인다.
+const view={yaw:0,goal:0,lock:false,sig:null,held:null,face:null,faceDir:-1,fresh:false};
+try{view.lock=localStorage.getItem("chemisle_camlock")==="1"}catch(e){}
+const turn=(x,y,a)=>[x*Math.cos(a)+y*Math.sin(a),-x*Math.sin(a)+y*Math.cos(a)];
+function steer(ax,ay){
+  const sx=Math.sign(ax),sy=Math.sign(ay);let w;
+  if(view.lock)w=turn(ax,ay,view.yaw);
+  else{
+    const s=view.sig,same=s&&s[0]===sx&&s[1]===sy,released=s&&!same&&(!sx||sx===s[0])&&(!sy||sy===s[1]);   // 두 키 중 하나만 떼면 가던 방향 유지
+    if(!same&&!released){view.held=turn(ax,ay,view.goal);if(!view.fresh)view.goal=Math.atan2(-view.held[0],-view.held[1])}
+    view.sig=[sx,sy];view.fresh=false;w=view.held;
+  }
+  view.face=Math.atan2(w[0],w[1]);view.faceDir=Math.abs(w[0])>=Math.abs(w[1])?(w[0]>0?2:1):(w[1]>0?0:3);   // movePlayer 의 P.dir 판정과 같은 식
+  return w;
+}
+function release(){view.sig=null;view.fresh=false}
+const campill=document.createElement("button");campill.id="campill";campill.type="button";campill.className="pill";
+campill.style.cssText="right:10px;bottom:10px;font-family:inherit;cursor:pointer;color:inherit";
+document.getElementById("game").appendChild(campill);
+const camLabel=()=>{campill.textContent=view.lock?"🔒 시점 고정 (V)":"🎥 시점 따라가기 (V)"};camLabel();
+function toggleLock(){
+  view.lock=!view.lock;view.goal=view.yaw;view.sig=null;view.fresh=true;camLabel();
+  try{localStorage.setItem("chemisle_camlock",view.lock?"1":"0")}catch(e){}
+  toast(view.lock?"🔒 시점을 고정했어요. 방향키는 지금 화면 기준으로 움직여요.":"🎥 시점이 걷는 방향을 따라가요.",2600);
+}
+campill.onclick=()=>{toggleLock();campill.blur()};
+
 // ---------- 카메라·그리기 ----------
 let zoom=1,last=performance.now(),T3=0;
 addEventListener("wheel",e=>{if(handles(scene)&&!curWin)zoom=Math.min(1.5,Math.max(.65,zoom+Math.sign(e.deltaY)*.08))},{passive:true});
@@ -202,8 +235,9 @@ const look=new THREE.Vector3(),v=new THREE.Vector3();let snap=true;
 function draw(){
   const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;T3+=dt;
   hero.shirt.color.set(SHIRTS[S.shirt%SHIRTS.length]);
-  animate(hero,P.x,P.y,P.dir,P.moving&&!busy(),dt,T3);
-  if(scene!=="out"){drawRoom(dt);return}
+  campill.style.display=scene==="out"?"":"none";
+  animate(hero,P.x,P.y,P.dir,P.moving&&!busy(),dt,T3,scene==="out"&&view.faceDir===P.dir?view.face:null);
+  if(scene!=="out"){if(!view.lock){view.yaw=view.goal=0}view.sig=null;view.fresh=true;view.faceDir=-1;drawRoom(dt);return}   // 실내는 정면 고정. 나오면 기본 방향에서 시작
   if(hero.g.parent!==scene3)scene3.add(hero.g);
   animate(dalton,D.x,D.y,D.dir,D.moving,dt,T3+1);
   for(const d of dynNodes){const u=(S.nodes[d.n.id]||0)>=d.n.max;d.full.visible=!u;d.used.visible=u;if(d.n.kind==="note"&&!u)d.full.position.y=Math.sin(T3*3+d.n.tx)*.06}
@@ -213,15 +247,17 @@ function draw(){
   // 시간대 색: 2D 의 dayTint 를 빛의 색과 세기에 반영
   const c=dayTint(),k=[c[0]/255,c[1]/255,c[2]/255];hemi.color.setRGB(k[0],k[1],k[2]);sun.color.setRGB(k[0],k[1]*.95,k[2]*.84);
   const dim=(k[0]+k[1]+k[2])/3;hemi.intensity=.55+dim*.95;sun.intensity=Math.max(.35,(dim-.35)*3.2);scene3.background.setRGB(.38*k[0],.72*k[1],k[2]);scene3.fog.color.copy(scene3.background);
-  const target=v.set(P.x/16,.7,P.y/16-.6);if(snap||look.distanceTo(target)>8){look.copy(target);snap=false}else look.lerp(target,Math.min(1,dt*7));
-  camera.position.set(look.x,look.y+9.6*zoom,look.z+12.4*zoom);camera.lookAt(look);
+  const turnBy=Math.atan2(Math.sin(view.goal-view.yaw),Math.cos(view.goal-view.yaw));view.yaw+=turnBy*Math.min(1,dt*4);
+  const sn=Math.sin(view.yaw),cs=Math.cos(view.yaw),target=v.set(P.x/16-sn*.6,.7,P.y/16-cs*.6);if(snap||look.distanceTo(target)>8){look.copy(target);snap=false}else look.lerp(target,Math.min(1,dt*7));
+  camera.position.set(look.x+sn*12.4*zoom,look.y+9.6*zoom,look.z+cs*12.4*zoom);camera.lookAt(look);camera.updateMatrixWorld();
   sun.position.set(look.x+9,18,look.z+7);sun.target.position.copy(look);
   renderer.render(scene3,camera);
 }
 // 2D 좌표(px)와 높이(칸) → 960×600 화면 좌표. 이름표·행동 안내를 3D 위치에 맞춰 그릴 때 쓴다.
 const pv=new THREE.Vector3();
-function project(wx,wy,h=0){pv.set(wx/16,h,wy/16).project(camera);return[(pv.x+1)*480,(1-pv.y)*300]}
-function show(on){const d=on?"block":"none";if(el.style.display!==d){el.style.display=d;if(on)snap=true}
+function project(wx,wy,h=0){pv.set(wx/16,h,wy/16).applyMatrix4(camera.matrixWorldInverse);if(pv.z>-.2)return[-999,-999];   // 카메라 뒤는 화면 밖
+  pv.applyMatrix4(camera.projectionMatrix);return[(pv.x+1)*480,(1-pv.y)*300]}
+function show(on){const d=on?"block":"none";if(!on)campill.style.display="none";if(el.style.display!==d){el.style.display=d;if(on)snap=true}
   if(on){const s=cv.style;el.style.width=s.width||"960px";el.style.height=s.height||"600px";el.style.transform=s.transform||""}}
-window.VIEW3D={draw,project,show,handles,renderer,camera};
-toast("🏝️ 3D 보기(시험 단계): 본섬과 실내가 3D예요. 광장은 아직 2D예요. 휠로 확대·축소.",4500);
+window.VIEW3D={draw,project,show,handles,steer,release,toggleLock,view,renderer,camera};
+toast("🏝️ 3D 보기(시험 단계): 본섬과 실내가 3D예요. 광장은 아직 2D예요. 휠로 확대·축소, V 시점 고정.",4500);

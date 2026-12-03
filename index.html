@@ -99,6 +99,8 @@
   .touch.playing #touch{display:block}
   .mob #game{position:fixed!important;left:0!important;top:0!important;width:var(--vw)!important;height:var(--vh)!important;transform:none!important;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
   .mob #cv{position:absolute;left:0;top:0;max-width:none}
+  .mob #food{left:96px;top:max(6px,env(safe-area-inset-top))}
+  .mob #campill{display:none}
   .mob #hint{display:none}
   .mob .pill{font-size:12px;padding:2px 10px;border-width:2px}
   .mob #coin{left:max(8px,env(safe-area-inset-left));top:max(6px,env(safe-area-inset-top))}
@@ -157,6 +159,14 @@
   #bRoll,#bDev{display:none;width:60px;height:60px;border-radius:50%;background:rgba(255,226,170,.92);border:3px solid #b8832a;color:#6a3a10;font-size:20px;line-height:34px;text-align:center}
   #bRoll small,#bDev small{display:block;font-size:11px;line-height:12px;margin-top:-2px}
   .btmode #bRoll,.btraid #bDev{display:block}
+  /* 달리기 켜기/끄기: 레이드 전투 중에는 같은 자리에 장치 버튼이 오므로 숨긴다 */
+  #bRun{width:60px;height:60px;border-radius:50%;background:rgba(255,251,234,.9);border:3px solid #9b6b43;color:#4a3326;font-size:22px;line-height:34px;text-align:center;right:calc(max(16px,env(safe-area-inset-right)) + var(--act) + 22px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 14px + 60px + 12px)}
+  #bRun small{display:block;font-size:11px;line-height:12px;margin-top:-2px}
+  #bRun.on{background:#ffd36b;border-color:#b8832a}
+  .btmode #bRun,.btraid #bRun{display:none}
+  .landscape.ui-busy #bRun{opacity:0;pointer-events:none}
+  #mobmenu [data-m=KeyV]{display:none}
+  html.view3d #mobmenu [data-m=KeyV]{display:block}
   #bRoll{right:calc(max(16px,env(safe-area-inset-right)) + 8px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 14px + var(--act) + 14px + 60px + 12px)}
   #bDev{right:calc(max(16px,env(safe-area-inset-right)) + var(--act) + 22px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 14px + 60px + 12px)}
   #bMenu{right:calc(max(16px,env(safe-area-inset-right)) + 8px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 14px + var(--act) + 14px)}
@@ -169,6 +179,11 @@
   #mobmenu{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:25;width:min(78vw,300px);background:#fffbea;border:4px solid #9b6b43;border-radius:18px;padding:12px;box-shadow:0 5px 0 rgba(0,0,0,.35)}
   #mobmenu.open{display:block}
   #mobmenu .btn{display:block;width:100%;margin:6px 0;min-height:50px;font-size:17px;text-align:left}
+  /* 배부름 게이지 */
+  #food{left:122px;top:10px;display:none;align-items:center;gap:6px}
+  #food i{display:block;width:56px;height:9px;border-radius:6px;background:#e8d9b8;overflow:hidden}
+  #food u{display:block;height:100%;background:#6cc070;text-decoration:none}
+  #food.low u{background:#e0663f}
 </style>
 </head>
 <body>
@@ -176,10 +191,11 @@
   <canvas id="cv" width="960" height="600"></canvas>
   <div id="coin" class="pill">🪙 0</div>
   <div id="clock" class="pill">1일차 오전 8:00</div>
+  <div id="food" class="pill" title="배부름: 달리면 줄고, 음식을 먹거나 자면 차요"><span>🍚</span><i><u></u></i><b></b></div>
   <div id="track" class="pill"></div>
   <div id="netpill" class="pill"></div>
   <div id="raidhud" class="pill"></div>
-  <div id="hint" class="pill">방향키/WASD 이동 · E 상호작용 · I 보관함 · Q 일지 · M 지도 · H 도움말</div>
+  <div id="hint" class="pill">방향키/WASD 이동 · Shift 달리기 · E 상호작용 · I 보관함 · Q 일지 · M 지도 · H 도움말</div>
   <div id="toast"></div>
   <div id="cap"></div>
   <button id="skip" type="button">건너뛰기 ⏭</button>
@@ -188,7 +204,7 @@
   <div id="start">
     <h1>화학 섬 이야기</h1>
     <p>작은 섬에 도착한 새 연구원! 재료를 모으고, 물건을 만들고, 돌턴 박사와 함께 화학을 실험하며 섬을 가꿔 보세요.</p>
-    <p>이동 방향키/WASD · 상호작용 E(Space) · 보관함 I · 일지 Q · 지도 M</p>
+    <p>이동 방향키/WASD · 달리기 Shift · 상호작용 E(Space) · 보관함 I · 일지 Q · 지도 M</p>
     <div id="smain">
       <button class="btn" id="bnew">새로 시작</button>
       <button class="btn" id="bcont" style="display:none">이어하기</button>
@@ -208,6 +224,7 @@
     <div id="bBag" class="ctl">🎒<small>가방</small></div>
     <div id="bRoll" class="ctl">💨<small>구르기</small></div>
     <div id="bDev" class="ctl">🍲<small>장치</small></div>
+    <div id="bRun" class="ctl">👟<small>달리기</small></div>
     <div id="bMenu" class="ctl">☰<small>메뉴</small></div>
   </div>
   <div id="mobcap"></div>
@@ -216,6 +233,7 @@
     <button class="btn" data-m="KeyQ">📖 연구 일지 (퀘스트·도감)</button>
     <button class="btn" data-m="KeyM">🗺️ 섬 지도</button>
     <button class="btn" data-m="KeyH">❓ 도움말</button>
+    <button class="btn" data-m="KeyV">🎥 시점 고정 켜기/끄기</button>
     <button class="btn" data-m="save">💾 저장하기</button>
     <button class="btn" data-m="full">⛶ 전체 화면 켜기/끄기</button>
     <button class="btn" data-m="close">닫기</button>
@@ -376,7 +394,7 @@ const EVENTS=[
 ];
 
 // ================= 상태 =================
-function newState(){return{day:1,min:480,coins:20,inv:{},q:{},unlock:{},rec:{},lab:{sol:[],gas:[],mix:[]},flags:{},nodes:{},trees:{},placed:[],evDone:{},notes:{},shirt:0}}
+function newState(){return{day:1,min:480,coins:20,inv:{},q:{},unlock:{},rec:{},lab:{sol:[],gas:[],mix:[]},flags:{},nodes:{},trees:{},placed:[],evDone:{},notes:{},shirt:0,food:100}}
 let S=newState();
 let scene="out",time=0,started=false;
 const SHIRTS=["#e86a6a","#4a9ee0","#6bc16b","#f0b840","#b17ae0"];
@@ -388,7 +406,7 @@ let saveWarned=false;
 function save(){try{const out=scene==="out"?[P.x,P.y]:lastOut;localStorage.setItem(SAVE,JSON.stringify({S,px:out[0],py:out[1],dx:D.x,dy:D.y}));return true}catch(e){
   if(!saveWarned){saveWarned=true;toast("⚠️ 이 환경에서는 저장이 막혀 있어요. 파일을 크롬·엣지에서 직접 열면 저장돼요.",5000)}return false}}
 let lastOut=[0,0];
-function loadSave(){try{const j=JSON.parse(localStorage.getItem(SAVE));if(!j)return false;S=Object.assign(newState(),j.S);if(!Number.isFinite(S.coins))S.coins=0;P.x=j.px;P.y=j.py;D.x=j.dx;D.y=j.dy;return true}catch(e){return false}}
+function loadSave(){try{const j=JSON.parse(localStorage.getItem(SAVE));if(!j)return false;S=Object.assign(newState(),j.S);if(!Number.isFinite(S.coins))S.coins=0;if(!Number.isFinite(S.food))S.food=100;S.food=Math.min(100,Math.max(0,S.food));P.x=j.px;P.y=j.py;D.x=j.dx;D.y=j.dy;return true}catch(e){return false}}
 function give(id,n=1){S.inv[id]=have(id)+n;if(scene&&started)floaters.push({x:P.x,y:P.y-26,t:`+${n} ${ITEMS[id].e} ${ITEMS[id].n}`,a:0})}
 function take(id,n=1){S.inv[id]=have(id)-n;if(S.inv[id]<=0)delete S.inv[id]}
 
@@ -885,17 +903,31 @@ function blockedT(tx,ty){
 const boxHit=(x,y)=>blockedT(Math.floor((x-4)/16),Math.floor((y-4)/16))||blockedT(Math.floor((x+3)/16),Math.floor((y-4)/16))||blockedT(Math.floor((x-4)/16),Math.floor(y/16))||blockedT(Math.floor((x+3)/16),Math.floor(y/16));
 const DV=[[0,1],[-1,0],[1,0],[0,-1]];
 const keys={};
+// 달리기: Shift(모바일은 👟 버튼). 달리는 동안만 배부름이 줄고, RUN.min 이하면 걷기만 된다. 음식을 먹거나 침대에서 자면 다시 찬다.
+const RUN={walk:66,run:110,cost:3,min:20};
+let runOn=false,runWarned=false;
+const FOOD={sugar:8,ration:30,hotration:70,sol_sugar_1:12,sol_sugar_2:16,sol_sugar_3:20,sol_sugar_4:24};
+function eatFood(id){
+  if(!FOOD[id]||!have(id)||S.food>=100)return false;
+  take(id,1);S.food=Math.min(100,S.food+FOOD[id]);toast(`${ITEMS[id].e} ${ITEMS[id].n}을(를) 먹었어요. 배부름 ${Math.ceil(S.food)}`);updateHud();return true;
+}
 function movePlayer(dt){
+  P.running=false;
   let ax=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0),ay=(keys.ArrowDown||keys.KeyS?1:0)-(keys.ArrowUp||keys.KeyW?1:0);
   if(BT.on&&(BT.down>0||BT.roll>0)){P.moving=false;return}   // 쓰러졌거나 구르는 중에는 걷지 않는다
   P.moving=!!(ax||ay);
-  if(!P.moving)return;
+  const want=!!(keys.ShiftLeft||keys.ShiftRight||runOn)&&!BT.on;   // 레이드 전투 중에는 달리지 않는다(구르기 균형 유지)
+  if(!want)runWarned=false;
+  if(!P.moving){if(window.VIEW3D)VIEW3D.release();return}
   if(ax&&ay){ax*=.7071;ay*=.7071}
+  if(window.VIEW3D&&scene==="out")[ax,ay]=VIEW3D.steer(ax,ay);   // 3D 섬에서는 방향키가 카메라 기준
   if(Math.abs(ax)>=Math.abs(ay))P.dir=ax>0?2:1;else P.dir=ay>0?0:3;
-  const sp=66*dt;
+  const run=want&&S.food>RUN.min,sp=(run?RUN.run:RUN.walk)*dt,ox=P.x,oy=P.y;
   let nx=P.x+ax*sp;if(!boxHit(nx,P.y))P.x=nx;
   let ny=P.y+ay*sp;if(!boxHit(P.x,ny))P.y=ny;
-  P.t+=dt*9;P.fr=Math.floor(P.t)%4;
+  if(run&&Math.hypot(P.x-ox,P.y-oy)>sp*.3){P.running=true;S.food=Math.max(RUN.min,S.food-RUN.cost*dt)}   // 벽에 막혀 못 움직이면 닳지 않는다
+  if(want&&S.food<=RUN.min&&!runWarned){runWarned=true;runOn=false;toast("🍚 배가 고파서 더는 달릴 수 없어요.\n음식을 먹거나(보관함 I) 침대에서 자면 회복돼요.",3600)}
+  P.t+=dt*(P.running?14:9);P.fr=Math.floor(P.t)%4;
 }
 // ================= 돌턴 =================
 const SPOTS=[[13,23],[24,21],[19,17],[31,17],[26,30],[16,34],[14,22]];
@@ -1062,7 +1094,7 @@ function newDay(quiet){
 async function sleepAsk(){
   const c=await ask("","침대에서 푹 자고 새로운 하루를 시작할까요?",["잠을 잔다","아직 괜찮아"]);
   if(c!==0)return;
-  fadeTo(()=>{const nd=S.min>=360;if(nd)newDay(true);S.min=360;const ok=save();
+  fadeTo(()=>{const nd=S.min>=360;if(nd)newDay(true);S.min=360;S.food=100;const ok=save();
     toast((nd?`☀ ${S.day}일차 아침! 재료가 다시 자랐어요.`:"좋은 아침이에요!")+(ok?"\n💾 저장했어요.":"\n⚠️ 이 환경에서는 저장이 막혀 있어요."),4500)});
 }
 
@@ -1192,7 +1224,8 @@ function winInv(){
     ids.forEach(id=>{const it=ITEMS[id],c=el("div","cell"+(invSel===id?" sel":""),`<div class="em">${it.e}</div><div class="nm">${it.n}</div><b>×${S.inv[id]}</b>`);c.onclick=()=>{invSel=id;refreshWin()};grid.append(c)});
     b.append(grid);
     if(invSel&&S.inv[invSel]){
-      const it=ITEMS[invSel],box=el("div","note",`<b>${it.e} ${it.n}</b> ×${S.inv[invSel]}<br>${it.d}<br>판매가 ${it.p} 코인`);
+      const it=ITEMS[invSel],box=el("div","note",`<b>${it.e} ${it.n}</b> ×${S.inv[invSel]}<br>${it.d}<br>판매가 ${it.p} 코인${FOOD[invSel]?`<br>먹으면 배부름 +${FOOD[invSel]} (지금 ${Math.ceil(S.food)}/100)`:""}`);
+      if(FOOD[invSel]){const id=invSel,bt=el("button","btn"+(S.food>=100?" dis":""),"먹기");bt.onclick=()=>{if(eatFood(id))refreshWin()};box.append(el("br"),bt)}
       if(it.deco){const bt=el("button","btn","섬에 내려놓기");bt.onclick=()=>{if(placeDeco(invSel)){closeWin()}};box.append(el("br"),bt)}
       b.append(box);
     }
@@ -1760,7 +1793,7 @@ function render3dIsland(){
   if(scene==="out")for(const b of BLD){const[sx,sy]=VIEW3D.project((b.tx+2.5)*16,(b.ty+3)*16,2.9);if(Math.hypot((b.tx+2.5)*16-P.x,(b.ty+3)*16-P.y)<190)name(sx,sy,b.name,"#fff7d6")}
   if(scene==="out"&&Math.hypot(P.x-D.x,P.y-D.y)<110){const[sx,sy]=VIEW3D.project(D.x,D.y,2.1);name(sx,sy,"돌턴 박사","#c8e8ff")}
   if(scene==="shop"){const[sx,sy]=VIEW3D.project(KEEPER.x,KEEPER.y,2);name(sx,sy,"아보가드로","#ffe8b0")}
-  if(target&&!busy()){const t=target,[sx,sy]=VIEW3D.project(t.rx+t.rw/2,t.ry+t.rh,1.9);drawPrompt(sx,sy,t)}
+  if(target&&!busy()){const t=target,[sx,sy]=VIEW3D.project(t.rx+t.rw/2,t.ry+(scene==="out"?t.rh/2:t.rh),1.9);drawPrompt(sx,sy,t)}
   for(const f of floaters){const[sx,sy]=VIEW3D.project(f.x,f.y+26,2+f.a);ctx.globalAlpha=1-f.a;name(sx,sy,f.t,"#fff7d6");ctx.globalAlpha=1}
   if(fade.a>0){ctx.fillStyle=`rgba(20,16,24,${fade.a})`;ctx.fillRect(0,0,960,600)}
 }
@@ -3562,6 +3595,7 @@ async function talkDaltonPlaza(){
 // ================= 메인 루프/입력 =================
 function updateHud(){
   $("coin").textContent=`🪙 ${S.coins}`;
+  {const f=$("food"),v=Math.ceil(S.food);f.style.display=started&&scene!=="cut"?"flex":"none";f.classList.toggle("low",S.food<=RUN.min);f.querySelector("u").style.width=v+"%";f.querySelector("b").textContent=v;$("bRun").classList.toggle("on",runOn)}
   const pz=scene==="plaza"&&NET.ok,mn=pz?plazaMin():S.min,h=Math.floor(mn/60),m=Math.floor(mn%60);
   $("clock").textContent=`${pz?"🌐 광장":S.day+"일차"} ${h<12?"오전":"오후"} ${((h+11)%12)+1}:${String(m).padStart(2,"0")}`;
   const ts=tutStep();if(ts){const t0=$("track");t0.style.display="block";t0.innerHTML=ts;return}
@@ -3612,6 +3646,7 @@ addEventListener("keydown",e=>{
     if(e.code==="KeyQ"){curWin&&$("wt").textContent.includes("일지")?closeWin():winJournal();return}
     if(e.code==="KeyM"){curWin&&$("wt").textContent.includes("지도")?closeWin():winMap();return}
     if(e.code==="KeyH"){curWin&&$("wt").textContent.includes("도움말")?closeWin():winHelp();return}
+    if(e.code==="KeyV"&&window.VIEW3D){VIEW3D.toggleLock();return}
   }
   if(scene==="plaza"&&!e.repeat&&plazaKey(e.code))return;
   if(blockingWin()||fade.dir)return;
@@ -3693,6 +3728,7 @@ const relAct=bind(bAct,()=>fire("keydown","KeyE"),()=>fire("keyup","KeyE"));
 const relBag=bind(bBag,()=>{fire("keydown","KeyI");fire("keyup","KeyI")});
 const relMenu=bind(bMenu,()=>menu.classList.toggle("open"));
 const relRoll=bind(bRoll,()=>{fire("keydown","Space");fire("keyup","Space")});   // 전투 중 Space = 구르기
+const relRun=bind(document.getElementById("bRun"),()=>{if(!runOn&&S.food<=RUN.min){toast("🍚 배가 고파서 달릴 수 없어요.");return}runOn=!runOn;document.getElementById("bRun").classList.toggle("on",runOn)});
 const relDev=bind(bDev,()=>{fire("keydown","KeyR");fire("keyup","KeyR")});      // 레이드 전투 중 R = 장치 창
 menu.addEventListener("click",e=>{
   const b=e.target.closest("[data-m]");if(!b)return;const m=b.dataset.m;
@@ -3714,7 +3750,7 @@ menu.addEventListener("click",e=>{
   dlgEl.addEventListener("click",e=>{if(!st.mob)return;if(Date.now()-lastTouch<600)return;if(e.target.closest(".opt"))return;advance()});
 }
 // ---- 입력이 남지 않도록 하는 안전장치
-function releaseAll(){padRelease();relAct();relBag();relMenu();relRoll();relDev()}
+function releaseAll(){padRelease();relRun();relAct();relBag();relMenu();relRoll();relDev()}
 addEventListener("blur",releaseAll);addEventListener("pagehide",releaseAll);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseAll()});
 addEventListener("pointerup",e=>{if(e.pointerId===padId)padRelease()},true);
