@@ -1695,7 +1695,7 @@ function render(){
     return;
   }
   // 3D 보기가 준비돼 있으면 본섬은 3D 로 그리고, 2D 캔버스에는 이름표·안내만 투명하게 덧그린다
-  if(window.VIEW3D){const on=scene==="out";VIEW3D.show(on);if(on){render3dIsland();return}}
+  if(window.VIEW3D){const on=VIEW3D.handles(scene);VIEW3D.show(on);if(on){render3dIsland();return}}
   g.fillStyle=scene==="out"||scene==="plaza"?"#58bfe0":"#2d2a36";g.fillRect(0,0,VW,VH);
   const dr=[];
   if(scene==="out"){
@@ -1757,8 +1757,9 @@ function drawPrompt(sx,sy,t){
 function render3dIsland(){
   VIEW3D.draw();ctx.clearRect(0,0,960,600);ctx.textAlign="center";ctx.lineJoin="round";
   const name=(sx,sy,t,col)=>{ctx.font=`bold 14px ${FONT}`;ctx.lineWidth=4;ctx.strokeStyle="rgba(60,40,25,.85)";ctx.strokeText(t,sx,sy);ctx.fillStyle=col;ctx.fillText(t,sx,sy)};
-  for(const b of BLD){const[sx,sy]=VIEW3D.project((b.tx+2.5)*16,(b.ty+3)*16,2.9);if(Math.hypot((b.tx+2.5)*16-P.x,(b.ty+3)*16-P.y)<190)name(sx,sy,b.name,"#fff7d6")}
-  if(Math.hypot(P.x-D.x,P.y-D.y)<110){const[sx,sy]=VIEW3D.project(D.x,D.y,2.1);name(sx,sy,"돌턴 박사","#c8e8ff")}
+  if(scene==="out")for(const b of BLD){const[sx,sy]=VIEW3D.project((b.tx+2.5)*16,(b.ty+3)*16,2.9);if(Math.hypot((b.tx+2.5)*16-P.x,(b.ty+3)*16-P.y)<190)name(sx,sy,b.name,"#fff7d6")}
+  if(scene==="out"&&Math.hypot(P.x-D.x,P.y-D.y)<110){const[sx,sy]=VIEW3D.project(D.x,D.y,2.1);name(sx,sy,"돌턴 박사","#c8e8ff")}
+  if(scene==="shop"){const[sx,sy]=VIEW3D.project(KEEPER.x,KEEPER.y,2);name(sx,sy,"아보가드로","#ffe8b0")}
   if(target&&!busy()){const t=target,[sx,sy]=VIEW3D.project(t.rx+t.rw/2,t.ry+t.rh,1.9);drawPrompt(sx,sy,t)}
   for(const f of floaters){const[sx,sy]=VIEW3D.project(f.x,f.y+26,2+f.a);ctx.globalAlpha=1-f.a;name(sx,sy,f.t,"#fff7d6");ctx.globalAlpha=1}
   if(fade.a>0){ctx.fillStyle=`rgba(20,16,24,${fade.a})`;ctx.fillRect(0,0,960,600)}
@@ -3725,7 +3726,7 @@ game.addEventListener("contextmenu",e=>{if(st.mob)e.preventDefault()});
 // ---- 레이아웃
 function place(){
   if(!st.aw)return;
-  const cc=scene==="cut"?[VW/2,VH/2]:window.VIEW3D&&scene==="out"?VIEW3D.project(P.x,P.y,.7).map(v=>v/3):[P.x-cam.x,P.y-cam.y];   // 컷신은 화면 중앙 고정, 3D 보기는 투영한 캐릭터 위치
+  const cc=scene==="cut"?[VW/2,VH/2]:window.VIEW3D&&VIEW3D.handles(scene)?VIEW3D.project(P.x,P.y,.7).map(v=>v/3):[P.x-cam.x,P.y-cam.y];   // 컷신은 화면 중앙 고정, 3D 보기는 투영한 캐릭터 위치
   const z=st.z,W=960*z,H=600*z,px=cc[0]*3*z,py=cc[1]*3*z;
   const docked=root.classList.contains("raiddock"),ah=st.ah-(docked?document.getElementById("win").offsetHeight+6:0),focus=docked?.7:.5;   // 아래 패널이 가린 만큼 위쪽 보이는 영역의 가운데에 캐릭터를 둔다
   const tx=Math.min(0,Math.max(st.aw-W,st.aw/2-px)),ty=Math.min(0,Math.max(ah-H,ah*focus-py));

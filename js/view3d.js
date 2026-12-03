@@ -141,14 +141,71 @@ function syncDeco(){const k=S.placed.map(p=>p.id+p.tx+"_"+p.ty).join("|");if(k==
 // ---------- 구름 ----------
 const clouds=[];for(let i=0;i<12;i++){const g=group(rnd()*MW,7+rnd()*4,-14+rnd()*10);for(let j=0;j<4;j++)part(g,BALL,M("#ffffff",{emissive:"#99a"}),[j*1.1-1.6,rnd()*.4,rnd()*.5],[1.1,.7+rnd()*.3,.8],false);clouds.push(g)}
 
+// ---------- 실내(2단계): 방마다 처음 들어갈 때 한 번 만든다. 충돌은 2D 의 CUR.solid 그대로이고, 위쪽 두 줄(벽)은 뒷벽 자리다. ----------
+const inScene=new THREE.Scene();inScene.background=new THREE.Color("#2d2a36");
+const inHemi=new THREE.HemisphereLight("#fff8ee","#a89070",1.55),inSun=new THREE.DirectionalLight("#fff0d8",1.5);
+inSun.castShadow=true;inSun.shadow.mapSize.set(1024,1024);Object.assign(inSun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:45});inSun.shadow.bias=-.0004;inSun.shadow.normalBias=.03;
+inScene.add(inHemi,inSun,inSun.target);
+const FLOOR={home:["#e8c590","#e0ba82"],kitchen:["#f3e6cf","#e6d3b0"],workshop:["#c9a77c","#bd9a6e"],shop:["#e3c9a0","#d8bc90"]};
+const WALL={home:"#f7e0c4",kitchen:"#fff0cc",workshop:"#d8dde6",shop:"#f6dce0"};
+const rooms=new Map();
+function furniture(p,f){
+  const w=f.tw,k=f.k,wallSide=f.ty===0,d=wallSide?.8:f.th*.8,g=group(f.tx,0,wallSide?1.15:f.ty+(f.th-d)/2,p);
+  const top=(h,c="#e0aa70",body="#b07a4a")=>{part(g,BOX,body,[w/2,h/2,d/2],[w*.94,h,d*.92]);part(g,BOX,c,[w/2,h+.05,d/2],[w,.1,d])};
+  const flask=(x,y,c,r=.2)=>{part(g,SPH,M(c,{transparent:true,opacity:.9}),[x,y+r,d/2],[r,r,r]);part(g,CYL,"#e8f6ff",[x,y+r*2+.1,d/2],[r*.35,.25,r*.35])};
+  if(k==="rug"){part(p,BOX,"#e8909a",[f.tx+w/2,.015,f.ty+f.th/2],[w,.03,f.th],false);part(p,BOX,"#fff0e0",[f.tx+w/2,.035,f.ty+f.th/2],[w-.5,.02,f.th-.5],false);return}
+  if(k==="bed"){part(g,BOX,"#b07a4a",[w/2,.2,d/2],[w*.95,.4,d]);part(g,BOX,"#fff4e0",[w/2,.48,d/2],[w*.88,.2,d*.94]);part(g,BOX,"#f08a9a",[w/2,.6,d*.66],[w*.9,.14,d*.62]);part(g,BOX,"#ffffff",[w/2,.66,d*.16],[w*.6,.18,d*.2]);part(g,BOX,"#8a5a34",[w/2,.55,.04],[w,.9,.12])}
+  else if(k==="shelf"||k==="shelfshop"){part(g,BOX,"#8a5a34",[w/2,.9,d/2],[w*.96,1.8,d*.7]);const cols=["#e86a6a","#4a9ee0","#f0c040","#6bc16b"];for(let r=0;r<3;r++){part(g,BOX,"#d9a56a",[w/2,.25+r*.55,d*.92],[w*.9,.06,.16]);for(let i=0;i<Math.floor(w*3);i++)part(g,k==="shelf"?BOX:CYL,cols[(i+r)%4],[.2+i*.32,.44+r*.55,d*.9],k==="shelf"?[.12,.32-(i%3)*.04,.14]:[.09,.28,.09])}}
+  else if(k==="wardrobe"){part(g,BOX,"#9a6a3a",[w/2,.95,d/2],[w*.92,1.9,d*.8]);for(const s of[-1,1]){part(g,BOX,"#b88050",[w/2+s*w*.22,.95,d*.91],[w*.4,1.7,.06]);part(g,SPH,"#ffd84a",[w/2+s*.07,.95,d*.96],[.06,.06,.06])}}
+  else if(k==="table"){part(g,BOX,"#c08850",[w/2,.62,d/2],[w*.95,.12,d]);for(const x of[.18,w-.18])for(const z of[.14,d-.14])part(g,BOX,"#7a4a24",[x,.29,z],[.13,.58,.13]);part(g,CYL,"#e8f4fa",[w/2,.84,d/2],[.12,.32,.12]);part(g,SPH,"#ff7aa8",[w/2,1.1,d/2],[.13,.12,.13])}
+  else if(k==="plant"){part(g,new THREE.CylinderGeometry(.26,.19,.4,12),"#c0603a",[.5,.2,d/2]);for(const[x,y,s]of[[.5,.66,.3],[.32,.54,.2],[.7,.56,.21]])part(g,BALL,"#4fb868",[x,y,d/2],[s,s,s])}
+  else if(k==="stove"){top(.8,"#e8ecf0","#c8ccd4");for(const x of[.5,1.5]){part(g,CYL,"#3a3e46",[x,.93,d/2],[.28,.05,.28]);part(g,CYL,"#7d8296",[x,1.08,d/2],[.2,.24,.2])}part(g,BOX,"#8a8e96",[w/2,.38,d*.98],[w*.7,.45,.04])}
+  else if(k==="sink"){top(.75,"#eef2f4","#d9b078");part(g,BOX,"#9fd0e8",[w/2,.87,d/2],[w*.6,.05,d*.55]);part(g,CYL,"#aab0bc",[w/2,1.1,.12],[.05,.5,.05]);part(g,BOX,"#aab0bc",[w/2,1.34,.3],[.08,.08,.4])}
+  else if(k==="beakerbench"){top(.78);flask(.6,.86,"#6fd0ea",.26);flask(1.5,.86,"#ff8aa0",.2);flask(2.45,.86,"#ffd84a",.24);part(g,BOX,"#8a8e96",[3.35,.98,d/2],[.45,.24,.4]);part(g,CYL,"#ff9a4a",[3.35,1.2,d/2],[.07,.2,.07])}
+  else if(k==="heatbench"){top(.7,"#d89a62","#9a6a42");part(g,BOX,"#5f6b52",[w/2,.96,d/2],[1.1,.34,.7]);part(g,BOX,"#7d8a6c",[w/2,1.17,d/2],[1.2,.1,.78]);part(g,BOX,"#d8c38a",[w/2,.97,d/2+.36],[.7,.18,.03]);for(let i=0;i<3;i++)part(g,SPH,M("#ffffff",{transparent:true,opacity:.7}),[w/2-.3+i*.3,1.4+i*.16,d/2],[.1,.1,.1],false)}
+  else if(k==="craftbench"){top(.76);part(g,BOX,"#8a8e96",[.6,.96,d/2],[.55,.28,.4]);part(g,CYL,"#6a4424",[1.4,.95,d/2],[.06,.5,.06]);part(g,BOX,"#9aa3ad",[1.4,1.22,d/2],[.34,.16,.16]);part(g,BOX,"#cfd6dc",[2.3,.9,d/2],[.7,.06,.45])}
+  else if(k==="syrbench"){top(.76);const t=part(g,CYL,M("#cfe8ff",{transparent:true,opacity:.75}),[1.3,1.04,d/2],[.18,1.5,.18]);t.rotation.z=Math.PI/2;const q=part(g,CYL,"#8a8e96",[2.2,1.04,d/2],[.06,.5,.06]);q.rotation.z=Math.PI/2;part(g,BOX,"#8a8e96",[2.47,1.04,d/2],[.07,.4,.3]);part(g,SPH,"#d03a3a",[.45,1.04,d/2],[.1,.1,.1])}
+  else if(k==="mixbench"){top(.7);["#4a7ee0","#e85a5a","#e8b830"].forEach((c,i)=>{const x=.5+i*.75;part(g,CYL,c,[x,1.27,d/2],[.25,.95,.25]);part(g,SPH,c,[x,1.75,d/2],[.25,.18,.25]);part(g,CYL,"#cfd6dc",[x,1.98,d/2],[.07,.2,.07])})}
+  else if(k==="toolrack"){part(g,BOX,"#8a5a34",[w/2,1.25,.1],[w*.95,1.2,.14]);for(const[x,c,sx,sy]of[[.5,"#9aa3ad",.12,.7],[1.2,"#6a4424",.4,.18],[2.1,"#cfd6dc",.1,.65],[2.9,"#d03a3a",.55,.12],[3.45,"#9aa3ad",.14,.55]])part(g,BOX,c,[x,1.25,.22],[sx,sy,.08]);top(.35,"#a8743f","#7a4a24")}
+  else if(k==="tanks"){["#4a7ee0","#e85a5a"].forEach((c,i)=>{const x=.5+i;part(g,CYL,c,[x,.8,d/2],[.36,1.6,.36]);part(g,SPH,c,[x,1.6,d/2],[.36,.22,.36]);part(g,CYL,"#cfd6dc",[x,1.9,d/2],[.09,.24,.09])})}
+  else if(k==="counter"){top(.8,"#e8b078");part(g,BOX,"#9aa3ad",[w-1.2,1.05,d/2],[.7,.3,.45]);part(g,BOX,"#6fd0ea",[w-1.2,1.26,d/2],[.4,.12,.3]);for(let i=0;i<4;i++)part(g,SPH,["#ffd84a","#ff8aa0","#6fd0ea","#8fd353"][i],[.8+i*.45,1.02,d/2],[.15,.15,.15])}
+  else top(.6);
+}
+function buildRoom(I){
+  const root=new THREE.Group(),src=new THREE.Group(),fc=FLOOR[I.id]||FLOOR.home,wc=WALL[I.id]||WALL.home,W=I.w,H=I.h;
+  for(let y=1;y<H;y++)for(let x=0;x<W;x++)part(src,BOX,fc[(x+y)&1],[x+.5,-.1,y+.5],[1.002,.2,1.002],false);
+  part(src,BOX,wc,[W/2,1.35,.95],[W+.4,2.7,.3]);part(src,BOX,"#c8955e",[W/2,.18,1.13],[W+.4,.36,.1]);
+  for(const x of[-.12,W+.12])part(src,BOX,wc,[x,.35,(H+1)/2],[.24,.7,H-.9]);
+  const ex=I.ex+.5;part(src,BOX,"#c0504d",[ex,.02,H-.45],[.95,.04,.7],false);part(src,BOX,"#f0c0b0",[ex,.045,H-.45],[.7,.01,.14],false);
+  for(const[a,b]of[[0,I.ex],[I.ex+1,W]])if(b>a)part(src,BOX,"#c8955e",[(a+b)/2,.1,H+.08],[b-a,.2,.16]);
+  for(const wx of I.win||[]){part(src,BOX,"#ffffff",[wx+1,1.75,1.12],[1.85,1.15,.08]);part(src,BOX,M("#9fdcf3",{emissive:"#2f6a80"}),[wx+1,1.75,1.17],[1.65,.96,.04]);part(src,BOX,"#ffffff",[wx+1,1.75,1.2],[.08,.96,.03]);part(src,BOX,"#ffffff",[wx+1,1.75,1.2],[1.65,.07,.03])}
+  for(const f of I.furn)furniture(src,f);
+  bake(src,root);inScene.add(root);return root;
+}
+const keeper=person3({top:"#d98a4a",bottom:"#4a3a2a",skin:"#f0c49a",hair:"#4a3a2a"});inScene.add(keeper.g);
+function drawRoom(dt){
+  let r=rooms.get(CUR.id);if(!r){r=buildRoom(CUR);rooms.set(CUR.id,r)}
+  for(const[id,g]of rooms)g.visible=id===CUR.id;
+  if(hero.g.parent!==inScene)inScene.add(hero.g);
+  keeper.g.visible=CUR.id==="shop";if(keeper.g.visible)animate(keeper,KEEPER.x,KEEPER.y,0,false,dt,T3+2);
+  const W=CUR.w,H=CUR.h,d=Math.max(12.5,W*1.08)*zoom;
+  look.set(W/2,.5,H/2+.7);camera.position.set(look.x,look.y+d*.76,look.z+d*.66);camera.lookAt(look);snap=true;
+  inSun.position.set(look.x+5,13,look.z+8);inSun.target.position.copy(look);
+  renderer.render(inScene,camera);
+}
+const handles=s=>s==="out"||!!(CUR&&CUR.id===s);
+
 // ---------- 카메라·그리기 ----------
 let zoom=1,last=performance.now(),T3=0;
-addEventListener("wheel",e=>{if(scene==="out"&&!curWin)zoom=Math.min(1.5,Math.max(.65,zoom+Math.sign(e.deltaY)*.08))},{passive:true});
+addEventListener("wheel",e=>{if(handles(scene)&&!curWin)zoom=Math.min(1.5,Math.max(.65,zoom+Math.sign(e.deltaY)*.08))},{passive:true});
 const look=new THREE.Vector3(),v=new THREE.Vector3();let snap=true;
 function draw(){
   const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;T3+=dt;
   hero.shirt.color.set(SHIRTS[S.shirt%SHIRTS.length]);
-  animate(hero,P.x,P.y,P.dir,P.moving&&!busy(),dt,T3);animate(dalton,D.x,D.y,D.dir,D.moving,dt,T3+1);
+  animate(hero,P.x,P.y,P.dir,P.moving&&!busy(),dt,T3);
+  if(scene!=="out"){drawRoom(dt);return}
+  if(hero.g.parent!==scene3)scene3.add(hero.g);
+  animate(dalton,D.x,D.y,D.dir,D.moving,dt,T3+1);
   for(const d of dynNodes){const u=(S.nodes[d.n.id]||0)>=d.n.max;d.full.visible=!u;d.used.visible=u;if(d.n.kind==="note"&&!u)d.full.position.y=Math.sin(T3*3+d.n.tx)*.06}
   bridge.visible=!!S.unlock.bridge;bridgeBroken.visible=!S.unlock.bridge;syncDeco();
   flags.forEach((f,i)=>f.rotation.y=Math.sin(T3*3+i)*.35);
@@ -166,5 +223,5 @@ const pv=new THREE.Vector3();
 function project(wx,wy,h=0){pv.set(wx/16,h,wy/16).project(camera);return[(pv.x+1)*480,(1-pv.y)*300]}
 function show(on){const d=on?"block":"none";if(el.style.display!==d){el.style.display=d;if(on)snap=true}
   if(on){const s=cv.style;el.style.width=s.width||"960px";el.style.height=s.height||"600px";el.style.transform=s.transform||""}}
-window.VIEW3D={draw,project,show,renderer,camera};
-toast("🏝️ 3D 보기(시험 단계): 본섬만 3D예요. 실내와 광장은 아직 2D예요. 휠로 확대·축소.",4500);
+window.VIEW3D={draw,project,show,handles,renderer,camera};
+toast("🏝️ 3D 보기(시험 단계): 본섬과 실내가 3D예요. 광장은 아직 2D예요. 휠로 확대·축소.",4500);
