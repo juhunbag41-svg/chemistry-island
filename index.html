@@ -5,10 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <title>화학 섬 이야기</title>
+<!-- 3D 보기(?3d=1)에서만 쓰는 라이브러리 위치. 이 줄만으로는 아무것도 내려받지 않는다. -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#1b2a2e;font-family:"Malgun Gothic","Nanum Gothic",sans-serif;user-select:none;color:#4a3326}
   #game{position:absolute;width:960px;height:600px;transform-origin:top left;background:#000;overflow:hidden}
   canvas#cv{display:block;width:960px;height:600px;image-rendering:pixelated}
+  html.view3d canvas#cv{position:relative;image-rendering:auto}
+  html.mob.view3d canvas#cv{position:absolute}
   .pill{position:absolute;background:rgba(255,251,234,.92);border:3px solid #9b6b43;border-radius:20px;padding:3px 14px;font-size:14px;font-weight:bold;box-shadow:0 2px 0 rgba(0,0,0,.2)}
   #coin{left:12px;top:10px}
   #clock{right:12px;top:10px}
@@ -1690,6 +1694,8 @@ function render(){
     if(fade.a>0){ctx.fillStyle=`rgba(20,16,24,${fade.a})`;ctx.fillRect(0,0,960,600)}
     return;
   }
+  // 3D 보기가 준비돼 있으면 본섬은 3D 로 그리고, 2D 캔버스에는 이름표·안내만 투명하게 덧그린다
+  if(window.VIEW3D){const on=scene==="out";VIEW3D.show(on);if(on){render3dIsland();return}}
   g.fillStyle=scene==="out"||scene==="plaza"?"#58bfe0":"#2d2a36";g.fillRect(0,0,VW,VH);
   const dr=[];
   if(scene==="out"){
@@ -1734,14 +1740,27 @@ function render(){
   if(scene==="out"&&Math.hypot(P.x-D.x,P.y-D.y)<110){const sx=(D.x-cam.x)*SC,sy=(D.y-cam.y-34)*SC;ctx.lineWidth=4;ctx.strokeStyle="rgba(60,40,25,.85)";ctx.strokeText("돌턴 박사",sx,sy);ctx.fillStyle="#c8e8ff";ctx.fillText("돌턴 박사",sx,sy)}
   if(scene==="shop"&&true){const sx=(KEEPER.x-cam.x)*SC,sy=(KEEPER.y-cam.y-27)*SC;ctx.lineWidth=4;ctx.strokeStyle="rgba(60,40,25,.85)";ctx.strokeText("아보가드로",sx,sy);ctx.fillStyle="#ffe8b0";ctx.fillText("아보가드로",sx,sy)}
   if(target&&!busy()&&!(scene==="plaza"&&BT.on&&BT.raidMode&&BT.combat)){
-    const t=target,sx=(t.rx+t.rw/2-cam.x)*SC,sy=(t.ry-cam.y-4)*SC-(t.rh>20?0:6),txt=typeof t.label==="function"?t.label():t.label;
-    ctx.font=`bold 15px ${FONT}`;const w=ctx.measureText(txt).width+60;
-    ctx.fillStyle="rgba(255,251,234,.95)";ctx.strokeStyle="#9b6b43";ctx.lineWidth=3;
-    ctx.beginPath();ctx.roundRect(sx-w/2,sy-30,w,28,14);ctx.fill();ctx.stroke();
-    ctx.fillStyle="#6cc070";ctx.beginPath();ctx.roundRect(sx-w/2+5,sy-26,24,20,8);ctx.fill();
-    ctx.fillStyle="#fff";ctx.fillText("E",sx-w/2+17,sy-11);ctx.fillStyle="#4a3326";ctx.fillText(txt,sx-w/2+34+(w-60)/2,sy-11);
+    const t=target;drawPrompt((t.rx+t.rw/2-cam.x)*SC,(t.ry-cam.y-4)*SC-(t.rh>20?0:6),t);
   }
   for(const f of floaters){const sx=(f.x-cam.x)*SC,sy=(f.y-cam.y-f.a*30)*SC;ctx.globalAlpha=1-f.a;ctx.font=`bold 15px ${FONT}`;ctx.lineWidth=4;ctx.strokeStyle="#4a3326";ctx.strokeText(f.t,sx,sy);ctx.fillStyle="#fff7d6";ctx.fillText(f.t,sx,sy);ctx.globalAlpha=1}
+  if(fade.a>0){ctx.fillStyle=`rgba(20,16,24,${fade.a})`;ctx.fillRect(0,0,960,600)}
+}
+// 행동 안내 말풍선(화면 좌표 960×600)
+function drawPrompt(sx,sy,t){
+  const txt=typeof t.label==="function"?t.label():t.label;
+  ctx.textAlign="center";ctx.lineJoin="round";ctx.font=`bold 15px ${FONT}`;const w=ctx.measureText(txt).width+60;
+  ctx.fillStyle="rgba(255,251,234,.95)";ctx.strokeStyle="#9b6b43";ctx.lineWidth=3;
+  ctx.beginPath();ctx.roundRect(sx-w/2,sy-30,w,28,14);ctx.fill();ctx.stroke();
+  ctx.fillStyle="#6cc070";ctx.beginPath();ctx.roundRect(sx-w/2+5,sy-26,24,20,8);ctx.fill();
+  ctx.fillStyle="#fff";ctx.fillText("E",sx-w/2+17,sy-11);ctx.fillStyle="#4a3326";ctx.fillText(txt,sx-w/2+34+(w-60)/2,sy-11);
+}
+function render3dIsland(){
+  VIEW3D.draw();ctx.clearRect(0,0,960,600);ctx.textAlign="center";ctx.lineJoin="round";
+  const name=(sx,sy,t,col)=>{ctx.font=`bold 14px ${FONT}`;ctx.lineWidth=4;ctx.strokeStyle="rgba(60,40,25,.85)";ctx.strokeText(t,sx,sy);ctx.fillStyle=col;ctx.fillText(t,sx,sy)};
+  for(const b of BLD){const[sx,sy]=VIEW3D.project((b.tx+2.5)*16,(b.ty+3)*16,2.9);if(Math.hypot((b.tx+2.5)*16-P.x,(b.ty+3)*16-P.y)<190)name(sx,sy,b.name,"#fff7d6")}
+  if(Math.hypot(P.x-D.x,P.y-D.y)<110){const[sx,sy]=VIEW3D.project(D.x,D.y,2.1);name(sx,sy,"돌턴 박사","#c8e8ff")}
+  if(target&&!busy()){const t=target,[sx,sy]=VIEW3D.project(t.rx+t.rw/2,t.ry+t.rh,1.9);drawPrompt(sx,sy,t)}
+  for(const f of floaters){const[sx,sy]=VIEW3D.project(f.x,f.y+26,2+f.a);ctx.globalAlpha=1-f.a;name(sx,sy,f.t,"#fff7d6");ctx.globalAlpha=1}
   if(fade.a>0){ctx.fillStyle=`rgba(20,16,24,${fade.a})`;ctx.fillRect(0,0,960,600)}
 }
 function drawTile(tx,ty,fr){
@@ -3606,6 +3625,8 @@ addEventListener("resize",fit);fit();
 buildTiles();buildOut();buildInts();
 try{buildTilesV2();buildGround()}catch(e){GROUND=null;console.warn("지면 캐시 생성 실패, 기존 타일 렌더링으로 대체합니다:",e)}
 loadSprites();
+// 3D 보기(시험 단계): ?3d=1 일 때만 불러온다. 실패하면 2D 화면 그대로 쓴다.
+if(/[?&]3d=1\b/.test(location.search))import("./js/view3d.js").then(()=>document.documentElement.classList.add("view3d")).catch(e=>{console.warn("3D 보기를 불러오지 못했습니다:",e);setTimeout(()=>toast("3D 보기를 불러오지 못해 2D 화면으로 진행해요. (인터넷 연결 확인)",5000),800)});
 function startGame(loaded,opt){
   $("start").style.display="none";started=true;
   if(!loaded){S=newState();P.x=START_POS[0];P.y=START_POS[1];D.x=13*16+8;D.y=23*16+12;if(opt){S.flags.nick=opt.nick;S.shirt=opt.shirt}}
@@ -3704,7 +3725,7 @@ game.addEventListener("contextmenu",e=>{if(st.mob)e.preventDefault()});
 // ---- 레이아웃
 function place(){
   if(!st.aw)return;
-  const cc=scene==="cut"?[VW/2,VH/2]:[P.x-cam.x,P.y-cam.y];   // 컷신은 화면 중앙 고정
+  const cc=scene==="cut"?[VW/2,VH/2]:window.VIEW3D&&scene==="out"?VIEW3D.project(P.x,P.y,.7).map(v=>v/3):[P.x-cam.x,P.y-cam.y];   // 컷신은 화면 중앙 고정, 3D 보기는 투영한 캐릭터 위치
   const z=st.z,W=960*z,H=600*z,px=cc[0]*3*z,py=cc[1]*3*z;
   const docked=root.classList.contains("raiddock"),ah=st.ah-(docked?document.getElementById("win").offsetHeight+6:0),focus=docked?.7:.5;   // 아래 패널이 가린 만큼 위쪽 보이는 영역의 가운데에 캐릭터를 둔다
   const tx=Math.min(0,Math.max(st.aw-W,st.aw/2-px)),ty=Math.min(0,Math.max(ah-H,ah*focus-py));
