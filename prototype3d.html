@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>화학 섬 이야기 · 3D 시제품</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#9fd8ff;font-family:"Malgun Gothic",sans-serif;touch-action:none;user-select:none}
+  canvas{display:block}
+  .pill{position:fixed;background:rgba(255,251,234,.94);border:3px solid #9b6b43;border-radius:16px;padding:6px 14px;color:#4a3326;font-weight:bold;font-size:13px}
+  #title{left:12px;top:12px}
+  #hint{left:12px;bottom:12px;font-weight:normal;max-width:70vw}
+  #say{left:50%;transform:translateX(-50%);bottom:70px;max-width:min(560px,86vw);display:none;font-size:15px;line-height:1.6;text-align:center}
+  #stick{position:fixed;left:18px;bottom:70px;width:120px;height:120px;border-radius:50%;background:rgba(255,251,234,.3);border:3px solid rgba(255,251,234,.8);display:none}
+  #knob{position:absolute;left:36px;top:36px;width:42px;height:42px;border-radius:50%;background:#ffd36b;border:3px solid #b8832a}
+  #act{position:fixed;right:18px;bottom:80px;width:76px;height:76px;border-radius:50%;background:#ffd36b;border:4px solid #b8832a;display:none;align-items:center;justify-content:center;font-weight:bold;color:#6a3a10}
+  .touch #stick{display:block}.touch #act{display:flex}.touch #hint{display:none}
+  #err{left:50%;top:40%;transform:translate(-50%,-50%);display:none;text-align:center}
+</style>
+</head>
+<body>
+<div id="title" class="pill">🏝️ 화학 섬 · 3D 시제품 (본섬 한 구역)</div>
+<div id="hint" class="pill">이동 WASD/방향키 · 화면 끌기: 시점 돌리기 · 휠: 가까이/멀리 · E: 말 걸기</div>
+<div id="say" class="pill"></div>
+<div id="stick"><div id="knob"></div></div>
+<div id="act">행동</div>
+<div id="err" class="pill">3D 라이브러리를 불러오지 못했어요.<br>인터넷 연결을 확인하고 새로고침해 주세요.</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script>addEventListener("error",e=>{if(!window.GAME)document.getElementById("err").style.display="block"},true)</script>
+<script type="module">
+import * as THREE from "three";
+import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color("#a9dcff");scene.fog=new THREE.Fog("#bfe6ff",34,70);
+const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,200);
+
+scene.add(new THREE.HemisphereLight("#ffffff","#8fbf6a",1.5));
+const sun=new THREE.DirectionalLight("#fff2d6",2.1);sun.position.set(10,18,8);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:1,far:60});sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;
+scene.add(sun,sun.target);
+
+const mats=new Map(),M=(c,o={})=>{const k=c+JSON.stringify(o);if(!mats.has(k))mats.set(k,new THREE.MeshLambertMaterial(Object.assign({color:c},o)));return mats.get(k)};   // 같은 색은 재료를 함께 쓴다
+const mesh=(g,m,x=0,y=0,z=0,p=scene,cast=true)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;p.add(o);return o};
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+
+// ---------- 지형: 칸마다 높이(0=바닥). 층층이 올라간 흙 절벽 + 잔디 윗면 ----------
+const N=15;                    // -N..N 칸
+const H=new Map(),key=(x,z)=>x+","+z;
+function heightAt(x,z){const k=key(Math.round(x),Math.round(z));return H.has(k)?H.get(k):-9}
+for(let x=-N;x<=N;x++)for(let z=-N;z<=N;z++){
+  const d=Math.hypot(x/1.05,z);if(d>N+.2)continue;
+  let h=0;
+  if(z<-5-Math.round(Math.sin(x*.5)*1.3))h=1;
+  if(z<-9-Math.round(Math.cos(x*.4)*1.2))h=2;
+  if(x<-8+Math.round(Math.sin(z*.6))&&z<4)h=Math.max(h,1);
+  H.set(key(x,z),h);
+}
+// 계단(반 칸 높이) — 위층으로 걸어 올라갈 수 있다
+for(const[x,z,h]of[[1,-6,.5],[2,-6,.5],[-4,-9,1],[-3,-9,1],[-4,-10,1.5],[-3,-10,1.5]])H.set(key(x,z),h);
+const grassA=M("#8fd353"),grassB=M("#87cb4d"),dirt=M("#d9a66b"),dirt2=M("#c8915a"),lip=M("#6fbb3f");
+const cube=new THREE.BoxGeometry(1,1,1);
+for(const[k,h]of H){
+  const[x,z]=k.split(",").map(Number);
+  mesh(cube,(x+z)&1?dirt:dirt2,x,(h-2)/2-.1,z,scene,false).scale.set(1,h+2-.2,1);
+  mesh(cube,(x*3+z)%4===0?grassB:grassA,x,h-.1,z,scene,false).scale.set(1.001,.2,1.001);
+  // 절벽 가장자리의 늘어진 잔디
+  for(const[dx,dz]of[[0,1],[1,0],[-1,0]]){const nb=H.get(key(x+dx,z+dz));if(nb===undefined||h-nb>.5){
+    for(let i=-1;i<=1;i++){const s=mesh(new THREE.SphereGeometry(.2,8,6),lip,x+dx*.47+(dz?i*.33:0),h-.17-rnd()*.07,z+dz*.47+(dx?i*.33:0),scene,false);s.scale.set(1,.75,1)}}}
+}
+// 바다
+const sea=mesh(new THREE.CircleGeometry(90,48),M("#4fc3e8",{transparent:true,opacity:.95}),0,-1.25,0,scene,false);sea.rotation.x=-Math.PI/2;
+
+// ---------- 나무·풀·돌·꽃 ----------
+const solids=[];               // 부딪히는 것 [x,z,r]
+const leafMats=[M("#4fae35"),M("#5fc03d"),M("#46a02f"),M("#74cc47")],trunk=M("#8a5a38"),apple=M("#ee6a4a");
+const blob=new THREE.IcosahedronGeometry(1,2);
+function roundTree(x,z,s=1,fruit=false){
+  const y=heightAt(x,z);if(y<-5)return;const g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(s);scene.add(g);
+  mesh(new THREE.CylinderGeometry(.22,.36,1.7,9),trunk,0,.85,0,g);
+  for(let i=0;i<4;i++){const a=i*1.57+.4;mesh(new THREE.CylinderGeometry(.07,.16,.55,6),trunk,Math.cos(a)*.3,.15,Math.sin(a)*.3,g).rotation.set(Math.sin(a)*.9,0,-Math.cos(a)*.9)}
+  mesh(blob,leafMats[1],0,2.55,0,g).scale.set(1.25,1.0,1.25);
+  for(let i=0;i<11;i++){const a=i/11*6.283,r=1.0+rnd()*.15;mesh(blob,leafMats[i%4],Math.cos(a)*r,2.2+rnd()*.18,Math.sin(a)*r,g).scale.setScalar(.52+rnd()*.12)}
+  for(let i=0;i<6;i++){const a=i/6*6.283+.5;mesh(blob,leafMats[(i+1)%4],Math.cos(a)*.65,3.05+rnd()*.15,Math.sin(a)*.65,g).scale.setScalar(.55)}
+  mesh(blob,leafMats[3],0,3.45,0,g).scale.setScalar(.62);
+  if(fruit)for(let i=0;i<5;i++){const a=i*1.3+.7;mesh(new THREE.SphereGeometry(.13,10,8),apple,Math.cos(a)*1.45,2.25+rnd()*.5,Math.sin(a)*1.45,g)}
+  solids.push([x,z,.55*s]);
+}
+function pine(x,z,s=1){const y=heightAt(x,z);if(y<-5)return;const g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(s);scene.add(g);
+  mesh(new THREE.CylinderGeometry(.14,.2,.8,7),trunk,0,.4,0,g);
+  [[1.0,1.2,1.2],[.8,1.1,1.9],[.56,1.0,2.55]].forEach(([r,h,py],i)=>mesh(new THREE.ConeGeometry(r,h,9),M(["#2f7d4a","#38905a","#43a263"][i]),0,py,0,g));
+  solids.push([x,z,.45*s])}
+[[-5,-1,1.15,true],[6,-1,1.25,false],[-7,6,1,false],[9,5,1.05,true],[-2,-12,1,true],[7,-8,.95,false],[-11,-2,.9,false]].forEach(a=>roundTree(...a));
+for(let i=0;i<46;i++){const x=Math.round((rnd()-.5)*28),z=Math.round(-6-rnd()*8);if(heightAt(x,z)>=1&&!solids.some(s=>Math.hypot(s[0]-x,s[1]-z)<1.7))pine(x,z,.8+rnd()*.45)}
+for(const[x,z]of[[-12,6],[-10,9],[12,-2],[13,2],[11,9],[-13,1]])pine(x,z,.9);
+// 풀 덤불(인스턴스)
+const blade=new THREE.ConeGeometry(.07,.46,4);blade.translate(0,.23,0);
+const tufts=[];for(let i=0;i<110;i++){const x=(rnd()-.5)*28,z=(rnd()-.5)*28;if(heightAt(x,z)<-5||Math.hypot(x,z-2)<2.2)continue;tufts.push([x,z])}
+for(const[cx,cz]of[[-5,1],[-4,0],[6,1],[7,0],[5,-3],[-8,3],[3,6]])for(let i=0;i<5;i++)tufts.push([cx+(rnd()-.5)*1.4,cz+(rnd()-.5)*1.4]);
+const grass=new THREE.InstancedMesh(blade,M("#5cb93a"),tufts.length*7);grass.castShadow=true;scene.add(grass);
+{const d=new THREE.Object3D();let n=0;for(const[x,z]of tufts)for(let i=0;i<7;i++){const a=i/7*6.283;d.position.set(x+Math.cos(a)*.14,heightAt(x,z),z+Math.sin(a)*.14);d.rotation.set(Math.sin(a)*.55,0,-Math.cos(a)*.55);d.scale.setScalar(.65+rnd()*.5);d.updateMatrix();grass.setMatrixAt(n++,d.matrix)}}
+for(let i=0;i<150;i++){const x=(rnd()-.5)*28,z=(rnd()-.5)*28,y=heightAt(x,z);if(y<-5)continue;mesh(new THREE.SphereGeometry(.07,7,5),M(["#fff27a","#ffffff","#ff9fc0"][i%3]),x,y+.07,z,scene,false)}
+const sandM=M("#e8c99a");
+for(const[x,z,w]of[[0,6,1.3],[.4,4.4,1.1],[-.2,2.9,1.25],[3.4,1.2,1.1],[5,3,1.2],[-3.5,4.5,1],[9,1,1.2]]){const t=mesh(new THREE.BoxGeometry(w,.04,w*.85),sandM,x,heightAt(x,z)+.02,z,scene,false);t.rotation.y=rnd()*.5}
+const stone=M("#8f9a9c");
+for(const[x,z,s]of[[-3,-3,.45],[8,3,.35],[-9,2,.4],[4,-11,.5]]){const y=heightAt(x,z);mesh(new THREE.DodecahedronGeometry(s),stone,x,y+s*.5,z).scale.y=.7;solids.push([x,z,s])}
+
+// ---------- 연구소(요리방)와 솥 ----------
+function house(x,z){const y=heightAt(x,z),g=new THREE.Group();g.position.set(x,y,z);scene.add(g);
+  mesh(new THREE.BoxGeometry(3,1.8,2.4),M("#fff0d2"),0,.9,0,g);
+  const roof=mesh(new THREE.ConeGeometry(2.55,1.4,4),M("#e8794a"),0,2.5,0,g);roof.rotation.y=Math.PI/4;roof.scale.set(1.08,1,.9);
+  mesh(new THREE.BoxGeometry(.65,1.05,.08),M("#9b6b43"),0,.52,1.23,g);
+  for(const sx of[-.95,.95])mesh(new THREE.BoxGeometry(.55,.5,.08),M("#9fdcf3",{emissive:"#2a5a70"}),sx,1.05,1.23,g);
+  mesh(new THREE.CylinderGeometry(.2,.2,.8,10),M("#a85a40"),.9,2.7,-.3,g);
+  for(let i=-1;i<=1;i++)solids.push([x+i,z,.9])}
+house(8,-2.5+0);
+// 움직이지 않는 풍경은 재료별로 하나로 합쳐 그리기 횟수를 줄인다(휴대전화에서 중요)
+{scene.updateMatrixWorld(true);const by=new Map(),old=[];
+  scene.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o===sea)return;const k=o.material.uuid+(o.castShadow?"s":"");if(!by.has(k))by.set(k,{m:o.material,cast:o.castShadow,g:[]});
+    const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.deleteAttribute("uv");g.applyMatrix4(o.matrixWorld);by.get(k).g.push(g);old.push(o)});
+  old.forEach(o=>o.removeFromParent());
+  for(const{m,cast,g}of by.values())mesh(mergeGeometries(g),m,0,0,0,scene,cast)}
+const pot=new THREE.Group();pot.position.set(-6,heightAt(-6,6),5);pot.position.set(-4,0,7);scene.add(pot);
+mesh(new THREE.SphereGeometry(1,24,18),M("#7d8296"),0,.95,0,pot).scale.set(1,.85,1);
+mesh(new THREE.TorusGeometry(.78,.13,10,30),M("#4e5264"),0,1.55,0,pot).rotation.x=Math.PI/2;
+const soup=mesh(new THREE.CircleGeometry(.72,28),M("#8cf06a",{emissive:"#2f7a1e"}),0,1.57,0,pot,false);soup.rotation.x=-Math.PI/2;
+for(const sx of[-.33,.33]){mesh(new THREE.SphereGeometry(.17,12,10),M("#ffd84a",{emissive:"#8a6a00"}),sx,1.05,.9,pot,false);mesh(new THREE.SphereGeometry(.07,8,6),M("#2a2a34"),sx,1.05,1.05,pot,false)}
+solids.push([-4,7,1.1]);
+const bubbles=[];for(let i=0;i<9;i++)bubbles.push(mesh(new THREE.SphereGeometry(.13,10,8),M("#eaffde",{transparent:true,opacity:.75}),0,0,0,pot,false));
+
+// ---------- 캐릭터와 케미몬(우리 도감의 모양을 본뜬 자체 캐릭터) ----------
+function eyes(g,y,z,dx=.14,s=.055){for(const x of[-dx,dx]){mesh(new THREE.SphereGeometry(s,10,8),M("#20252f"),x,y,z,g,false);mesh(new THREE.SphereGeometry(s*.35,6,5),M("#ffffff",{emissive:"#888"}),x+s*.3,y+s*.35,z+s*.85,g,false)}}
+function person(shirt,hair){const g=new THREE.Group(),body=new THREE.Group();g.add(body);scene.add(g);
+  const legs=[-.14,.14].map(x=>{const l=new THREE.Group();l.position.set(x,.42,0);body.add(l);mesh(new THREE.CapsuleGeometry(.1,.2,4,8),M("#3d5a80"),0,-.2,0,l);mesh(new THREE.SphereGeometry(.12,10,8),M("#6a3a2a"),0,-.38,.05,l).scale.set(1,.6,1.35);return l});
+  mesh(new THREE.CylinderGeometry(.22,.3,.5,14),M(shirt),0,.66,0,body);mesh(new THREE.CylinderGeometry(.24,.31,.34,14,1,true),M("#ffffff",{side:THREE.DoubleSide}),0,.5,0,body).scale.set(1.04,1,1.04);
+  const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*.28,.84,0);body.add(a);mesh(new THREE.CapsuleGeometry(.07,.26,4,8),M(shirt),s*.04,-.17,0,a);mesh(new THREE.SphereGeometry(.08,8,6),M("#ffd9b8"),s*.05,-.37,0,a);a.rotation.z=s*.2;return a});
+  mesh(new THREE.SphereGeometry(.38,24,18),M("#ffd9b8"),0,1.25,0,body);
+  mesh(new THREE.SphereGeometry(.41,24,18,0,6.283,0,1.75),M(hair),0,1.3,-.03,body).rotation.x=-.35;
+  for(const s of[-1,1])mesh(new THREE.SphereGeometry(.15,12,10),M(hair),s*.34,1.14,-.1,body);
+  mesh(new THREE.TorusGeometry(.1,.028,8,18),M("#e8a020"),-.13,1.5,.31,body).rotation.x=-.45;mesh(new THREE.TorusGeometry(.1,.028,8,18),M("#e8a020"),.13,1.5,.31,body).rotation.x=-.45;
+  eyes(body,1.23,.35,.13,.05);
+  g.userData={body,legs,arms};return g}
+function mon(kind,color){const g=new THREE.Group(),body=new THREE.Group();g.add(body);scene.add(g);
+  const m=M(color);
+  if(kind==="flask"){mesh(new THREE.SphereGeometry(.36,22,16),m,0,.37,0,body).scale.set(1,.92,1);mesh(new THREE.CylinderGeometry(.12,.17,.28,14),M("#cfeeff"),0,.74,0,body);mesh(new THREE.TorusGeometry(.13,.035,8,18),M("#ffffff"),0,.88,0,body).rotation.x=Math.PI/2;eyes(body,.42,.33,.13)}
+  if(kind==="sprout"){mesh(new THREE.SphereGeometry(.4,22,16),m,0,.3,0,body).scale.set(1.05,.78,1);mesh(new THREE.CylinderGeometry(.025,.025,.3,6),M("#2f6a3a"),.05,.72,0,body).rotation.z=-.3;mesh(new THREE.OctahedronGeometry(.12),M("#ffd84a",{emissive:"#7a5a00"}),.12,.9,0,body);for(const[x,y]of[[.3,.78],[.38,.62]])mesh(new THREE.SphereGeometry(.075,10,8),M("#8fe8a8"),x,y,0,body);eyes(body,.34,.38,.13)}
+  if(kind==="drop"){mesh(new THREE.SphereGeometry(.34,22,16),m,0,.34,0,body);mesh(new THREE.ConeGeometry(.27,.42,22),m,0,.73,0,body);for(const[x,y,r]of[[.42,.8,.09],[.5,.6,.06]])mesh(new THREE.SphereGeometry(r,10,8),M("#ff9ab4"),x,y,0,body);eyes(body,.37,.31,.12)}
+  if(kind==="cube"){const bg=new THREE.SphereGeometry(.38,24,18),p=bg.attributes.position;for(let i=0;i<p.count;i++){const q=v=>Math.sign(v)*Math.pow(Math.abs(v)/.38,.55)*.34;p.setXYZ(i,q(p.getX(i)),q(p.getY(i))*.82,q(p.getZ(i)))}bg.computeVertexNormals();mesh(bg,m,0,.32,0,body);for(const[x,y]of[[.2,.66],[.32,.74]])mesh(new THREE.SphereGeometry(.07,10,8),M("#d8c8ff"),x,y,0,body);eyes(body,.35,.34,.13)}
+  g.userData={body};return g}
+const hero=person("#8a5ad8","#d8506a");hero.position.set(0,0,3);
+const friends=[
+  {g:mon("flask","#46a8ff"),n:"물 케미몬",t:"💧 나는 용매야. 설탕이나 소금을 녹이면 내 증기 압력이 내려가!",off:[1.7,1.5]},
+  {g:mon("sprout","#35c98a"),n:"온도 케미몬",t:"🌡️ 온도가 오르면 입자들이 더 활발하게 부딪쳐.",off:[0,2.1]},
+  {g:mon("drop","#ff5d8a"),n:"분압 케미몬",t:"🎈 섞인 기체의 전체 압력은 각 분압의 합이야.",off:[-1.7,1.5]}];
+friends.forEach(f=>f.g.position.set(hero.position.x+f.off[0],0,hero.position.z+f.off[1]));
+const prof=mon("cube","#9a6cf0");prof.position.set(5.2,0,.2);
+const talkers=[...friends,{g:prof,n:"법칙 케미몬",t:"📐 PV = nRT. 요리방(주황 지붕)에서 실험해 볼래?",off:null},{g:pot,n:"솥 골렘",t:"🍲 부글부글… 끓어 넘치기 전에 나를 진정시켜 줘!",off:null}];
+const clouds=[];for(let i=0;i<9;i++){const g=new THREE.Group();for(let j=0;j<4;j++)mesh(blob,M("#ffffff",{emissive:"#99a"}),j*1.1-1.6,rnd()*.4,rnd()*.5,g,false).scale.set(1.1,.7+rnd()*.3,.8);g.position.set((rnd()-.5)*80,9+rnd()*5,-30-rnd()*16);scene.add(g);clouds.push(g)}
+
+// ---------- 조작 ----------
+const keys={};let yaw=0,pitch=.52,dist=15.5,drag=null,stickId=null,sx=0,sy=0,sayT=0;
+const say=document.getElementById("say");
+function talk(){let best=null,bd=2.4;for(const t of talkers){const d=t.g.position.distanceTo(hero.position);if(d<bd){bd=d;best=t}}
+  say.style.display="block";say.innerHTML=best?`<b>${best.n}</b><br>${best.t}`:"가까이에 말을 걸 친구가 없어요.";sayT=3.6;return best}
+addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="KeyE"&&!e.repeat)talk();if(e.code.startsWith("Arrow"))e.preventDefault()});
+addEventListener("keyup",e=>keys[e.code]=false);addEventListener("blur",()=>{for(const k in keys)keys[k]=false});
+const el=renderer.domElement;
+el.addEventListener("pointerdown",e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};el.setPointerCapture(e.pointerId)});
+el.addEventListener("pointermove",e=>{if(!drag||e.pointerId!==drag.id)return;yaw-=(e.clientX-drag.x)*.006;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-drag.y)*.004,.3,1.15);drag.x=e.clientX;drag.y=e.clientY});
+for(const t of["pointerup","pointercancel"])el.addEventListener(t,e=>{if(drag&&e.pointerId===drag.id)drag=null});
+addEventListener("wheel",e=>dist=THREE.MathUtils.clamp(dist+Math.sign(e.deltaY)*1.1,7,22),{passive:true});
+const stick=document.getElementById("stick"),knob=document.getElementById("knob");
+function stickMove(e){const r=stick.getBoundingClientRect();let x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;const L=Math.hypot(x,y),m=40;if(L>m){x*=m/L;y*=m/L}sx=x/m;sy=y/m;knob.style.transform=`translate(${x}px,${y}px)`}
+function stickEnd(){stickId=null;sx=sy=0;knob.style.transform=""}
+stick.addEventListener("pointerdown",e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId);stickMove(e)});
+stick.addEventListener("pointermove",e=>{if(e.pointerId===stickId)stickMove(e)});
+for(const t of["pointerup","pointercancel"])stick.addEventListener(t,stickEnd);
+document.getElementById("act").addEventListener("pointerdown",talk);
+if(matchMedia("(pointer:coarse)").matches||/[?&]touch=1/.test(location.search))document.body.classList.add("touch");
+
+// 이동: 한 번에 0.55 높이까지만 오를 수 있다(계단은 가능, 절벽은 불가). 내려가기는 0.9까지.
+function canStand(from,x,z){const h=heightAt(x,z);if(h<-5||h-from>.55||from-h>.9)return false;return!solids.some(([a,b,r])=>Math.hypot(x-a,z-b)<r+.25)}
+function walk(o,dx,dz){const y=heightAt(o.position.x,o.position.z);if(canStand(y,o.position.x+dx,o.position.z))o.position.x+=dx;if(canStand(heightAt(o.position.x,o.position.z),o.position.x,o.position.z+dz))o.position.z+=dz}
+const turn=(o,a,k)=>{let d=a-o.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));o.rotation.y+=d*Math.min(1,k)};
+const look=new THREE.Vector3(0,1,3);let phase=0,T=0;const trail=[];
+function step(dt){
+  T+=dt;
+  let ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+sx,iz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+sy;
+  const L=Math.hypot(ix,iz);let moving=L>.15;
+  if(moving){if(L>1){ix/=L;iz/=L}const c=Math.cos(yaw),s=Math.sin(yaw),dx=ix*c+iz*s,dz=-ix*s+iz*c;walk(hero,dx*4.2*dt,dz*4.2*dt);turn(hero,Math.atan2(dx,dz),dt*12);phase+=dt*11}
+  const u=hero.userData;u.legs[0].rotation.x=moving?Math.sin(phase)*.8:0;u.legs[1].rotation.x=moving?-Math.sin(phase)*.8:0;u.arms[0].rotation.x=moving?-Math.sin(phase)*.7:0;u.arms[1].rotation.x=moving?Math.sin(phase)*.7:0;
+  u.body.position.y=moving?Math.abs(Math.sin(phase))*.07:Math.sin(T*2)*.012;
+  hero.position.y+=(heightAt(hero.position.x,hero.position.z)-hero.position.y)*Math.min(1,dt*14);
+  // 케미몬은 주인공 둘레의 자기 자리로 통통 뛰어 따라온다
+  friends.forEach((f,i)=>{const p=f.g.position,tx=hero.position.x+f.off[0],tz=hero.position.z+f.off[1],dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);
+    if(d>.35){const v=Math.min(d,(d>3?5.5:3.4)*dt);const bx=p.x,bz=p.z;walk(f.g,dx/d*v,dz/d*v);turn(f.g,Math.atan2(dx,dz),dt*9);if(d>7||Math.hypot(p.x-bx,p.z-bz)<v*.1&&d>3.5)p.set(hero.position.x,hero.position.y,hero.position.z+.8);f.g.userData.body.position.y=Math.abs(Math.sin(T*9+i))*.18}
+    else{turn(f.g,Math.atan2(hero.position.x-p.x,hero.position.z-p.z),dt*4);f.g.userData.body.position.y=Math.abs(Math.sin(T*2.4+i*2))*.05}
+    p.y+=(Math.max(0,heightAt(p.x,p.z))-p.y)*Math.min(1,dt*12)});
+  turn(prof,Math.atan2(hero.position.x-prof.position.x,hero.position.z-prof.position.z),dt*3);prof.userData.body.position.y=Math.abs(Math.sin(T*2))*.06;
+  bubbles.forEach((b,i)=>{const k=(T*.55+i/9)%1;b.position.set(Math.sin(i*4.1)*.5*(1-k*.4),1.65+k*1.5,Math.cos(i*2.7)*.5);b.scale.setScalar((.4+k)*(1-k*k))});
+  clouds.forEach((c,i)=>{c.position.x+=dt*(.25+i*.02);if(c.position.x>45)c.position.x=-45});
+  sea.position.y=-1.25+Math.sin(T*1.4)*.04;
+  if(sayT>0&&(sayT-=dt)<=0)say.style.display="none";
+  look.lerp(new THREE.Vector3(hero.position.x,hero.position.y+.9,hero.position.z-.4),Math.min(1,dt*6));
+  const wide=camera.aspect<1?1.35:1,r=dist*wide;
+  camera.position.set(look.x+Math.sin(yaw)*Math.cos(pitch)*r,look.y+Math.sin(pitch)*r,look.z+Math.cos(yaw)*Math.cos(pitch)*r);camera.lookAt(look);
+  sun.position.set(hero.position.x+10,18,hero.position.z+8);sun.target.position.copy(hero.position);
+}
+addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{step(Math.min(.05,clock.getDelta()));renderer.render(scene,camera)});
+window.GAME={step,hero,friends,keys,talk,heightAt,renderer,scene,camera,render:()=>renderer.render(scene,camera)};
+</script>
+</body>
+</html>
