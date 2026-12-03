@@ -226,6 +226,9 @@ const ITEMS={
  stick:{n:"나뭇가지",e:"🪵",p:2,d:"나무를 흔들면 떨어진다. 제작 재료."},
  flower:{n:"꽃",e:"🌼",p:4,d:"풀밭에서 꺾은 예쁜 꽃."},
  notefrag:{n:"노트 조각",e:"📄",p:3,d:"섬 곳곳에 흩어진 연구 기록 조각. 3장을 모으면 노트가 된다."},
+ cao:{n:"산화 칼슘 10 g",e:"⚪",p:1,d:"물과 만나면 열을 내며 수산화 칼슘이 된다(발열 반응). 발열 팩의 재료."},
+ ration:{n:"전투 식량",e:"🥫",p:4,d:"차갑게 식은 전투 식량. 요리방의 발열 팩 조리대에서 데운다."},
+ hotration:{n:"따뜻한 전투 식량",e:"🍱",p:30,d:"발열 팩의 열로 알맞게 데운 전투 식량."},
  bottle:{n:"유리병",e:"🧪",p:8,d:"용액을 담는 유리병. 모래 3개로 공방에서 만든다."},
  syringe:{n:"주사기 모형",e:"💉",p:30,d:"기체 주사기 실험대에서 쓰는 도구."},
  notebook:{n:"연구 노트",e:"📒",p:40,d:"관찰 기록을 적는 노트."},
@@ -821,6 +824,7 @@ function buildInts(){
    {k:"shelf",tx:12,ty:0,tw:3,th:2,label:"식재료 선반",act:()=>msg("빈 병과 향신료 병들이 정리되어 있다.")},
    {k:"beakerbench",tx:6,ty:3,tw:4,th:2,label:"용액 실험대",act:()=>winKitchen()},
    {k:"table",tx:2,ty:5,tw:2,th:2,label:"작업 테이블",act:()=>msg("재료를 손질하는 테이블이다.")},
+   {k:"heatbench",tx:11,ty:5,tw:2,th:2,label:"발열 팩 조리대",act:()=>winHeatPack()},
    {k:"plant",tx:14,ty:5,label:"화분",act:()=>msg("허브가 자라고 있다.")}],[8,10]);
   defInt("workshop",16,10,"공방",8,[
    {k:"craftbench",tx:1,ty:2,tw:3,th:2,label:"제작대",act:()=>winCraft()},
@@ -939,9 +943,71 @@ function shakeTree(o){
   if(S.trees[o.id]){toast("더 떨어질 가지가 없어요. 내일 다시!");return}
   S.trees[o.id]=1;shakeT[o.id]=.5;give("stick",1);
 }
-function observeStrider(){
+async function observeStrider(){
   S.flags.strider=1;
-  msg("강물 위에 소금쟁이 한 마리가 미끄러지듯 떠 있다! 가느다란 다리 끝에서 물 표면이 살짝 오목하게 눌린다.\n📝 관찰 기록: 다리가 물에 젖지 않고, 표면이 막처럼 버틴다. (표면 장력!)");
+  const c=await ask("","강물 위에 소금쟁이 한 마리가 미끄러지듯 떠 있다! 가느다란 다리 끝에서 물 표면이 살짝 오목하게 눌린다.\n📝 관찰 기록: 다리가 물에 젖지 않고, 표면이 막처럼 버틴다. (표면 장력!)",["표면 장력 실험해 보기","그만 보기"]);
+  if(c===0)winTension();
+}
+// ----- 표면 장력 실험 장치: 물–에탄올 수조에 물체를 올려 뜨는지 보고, 노트 조각을 클립 뗏목에 실어 건너편으로 보낸다 -----
+// 표면 장력은 20 °C 물–에탄올 혼합물의 근삿값(mN/m). 뜨고 가라앉는 기준(need)은 비교를 위한 게임 속 모형 값이다.
+const ST_TABLE=[[0,72.8],[5,57],[10,48],[20,38],[40,30],[60,27],[80,25],[100,22.3]];
+function surfaceTension(v){for(let i=1;i<ST_TABLE.length;i++){const[a,ga]=ST_TABLE[i-1],[b,gb]=ST_TABLE[i];if(v<=b)return ga+(gb-ga)*(v-a)/(b-a)}return 22.3}
+const waterFrac=v=>{const ne=v*.789/46.07,nw=(100-v)*.998/18.02;return nw/(nw+ne)};
+const ST_OBJ={
+  strider:{n:"소금쟁이",e:"🦟",need:45,why:"가볍고 다리가 물에 젖지 않아 표면 장력이 크면 표면 위에 머문다."},
+  clip:{n:"클립(살며시 눕혀서)",e:"📎",need:55,why:"쇠는 물보다 밀도가 크지만, 눕혀 놓으면 표면 장력이 무게를 버틴다."},
+  coin:{n:"동전",e:"🪙",need:999,why:"무게가 표면 장력이 버틸 수 있는 한계보다 훨씬 크다."},
+  foam:{n:"스티로폼 조각",e:"⬜",need:0,why:"표면 장력이 아니라 밀도가 액체보다 작아서(부력) 뜬다."},
+  raft:{n:"클립 뗏목 + 연구 노트 조각",e:"📝",need:62,why:"짐이 실린 뗏목은 표면 장력이 아주 클 때만 버틴다."}
+};
+const pond={v:30,obj:"strider",last:null};
+function winTension(){
+  openWin("💧 표면 장력 실험",b=>{
+    b.append(el("div","note","연못가 실험 수조에는 물과 에탄올이 섞여 있어요. 섞는 비율을 바꾸고 물체를 살며시 올려 보세요."));
+    const row=el("div","row"),sl=el("input"),lab=el("b"),info=el("div","note");sl.type="range";sl.min=0;sl.max=100;sl.step=5;sl.value=pond.v;
+    const upd=()=>{pond.v=+sl.value;lab.textContent=`에탄올 ${pond.v}% (부피)`;info.innerHTML=`물의 몰분율 <b>${waterFrac(pond.v).toFixed(2)}</b> · 표면 장력 약 <b>${surfaceTension(pond.v).toFixed(1)} mN/m</b><br>${bar("표면 장력",`${surfaceTension(pond.v).toFixed(0)}`,surfaceTension(pond.v)/72.8*100,"#6fb8e8")}`};
+    sl.oninput=()=>{pond.last=null;upd();res.innerHTML=""};row.append(el("span","","섞는 비율"),sl,lab);
+    const objs=el("div","row");for(const k in ST_OBJ){const o=ST_OBJ[k],bt=el("button","btn"+(pond.obj===k?" on":""),`${o.e} ${o.n}`);bt.onclick=()=>{pond.obj=k;pond.last=null;refreshWin()};objs.append(bt)}
+    const res=el("div","note"),go=el("button","btn on",pond.obj==="raft"?"건너편으로 밀어 보내기":"살며시 올려 보기");
+    const show=()=>{const L=pond.last;if(!L)return;const o=ST_OBJ[L.k];res.innerHTML=`<b>${L.float?"🟢 뜬다":"🔴 가라앉는다"}</b> — ${o.e} ${o.n}, 에탄올 ${L.v}%<br><small>${L.float?o.why:(o.need===999?o.why:"에탄올은 분자 사이 인력이 물보다 약해 표면을 당기는 힘이 작아진다. 물 분자 사이의 수소 결합이 표면 장력을 크게 만든다.")}</small>${L.msg?`<br><b>${L.msg}</b>`:""}`};
+    go.onclick=()=>{const k=pond.obj,o=ST_OBJ[k],float=surfaceTension(pond.v)>=o.need;let m="";
+      if(k==="raft"){if(!float)m="노트 조각이 젖을 뻔했어요. 표면 장력을 키워 보세요.";else if(!S.flags.pondDelivered){S.flags.pondDelivered=1;S.coins+=40;learn("tension");save();m="📬 노트 조각이 건너편에 닿았어요! 🪙 40 코인과 표면 장력 도감을 얻었어요."}else m="📬 건너편에 닿았어요! (첫 배달 보상은 이미 받았어요)"}
+      pond.last={k,v:pond.v,float,msg:m};show()};
+    b.append(row,info,objs,go,res,el("div","note","💡 같은 물체를 물(0%)과 에탄올(100%)에 번갈아 올려 비교해 보세요. 수치는 20 °C 근삿값이고, 뜨는 기준은 비교용 게임 모형이에요. 표면이 오염되지 않고 물체가 충분히 가벼울 때의 이야기예요."));
+    upd();show();
+  },620);
+}
+// ----- 발열팩 전투 식량: CaO + H₂O → Ca(OH)₂ (발열, ΔH ≈ −65 kJ/mol). 열이 식량으로 전달되어 온도가 오른다 -----
+const HP={cao:5,water:20,wrap:true,last:null};
+const HP_FOOD={m:200,c:3.5,t0:5};   // 차가운 날의 전투 식량 200 g, 비열 약 3.5 J/g·°C (게임 모형)
+function heatPack(caoG,waterG,wrap){
+  const nCa=caoG/56.08,nW=waterG/18.02,mol=Math.min(nCa,nW),q=mol*65200,eff=wrap?.7:.35;
+  const T=Math.min(100,HP_FOOD.t0+q*eff/(HP_FOOD.m*HP_FOOD.c));
+  return{mol,q,qFood:q*eff,T,limit:nW<nCa?"water":"cao",leftCaO:Math.max(0,(nCa-mol)*56.08)};
+}
+function winHeatPack(){
+  openWin("🔥 발열 팩 조리대",b=>{
+    b.append(el("div","note","산화 칼슘(CaO)이 물과 반응하면 수산화 칼슘이 되면서 열이 나와요: CaO + H₂O → Ca(OH)₂ (ΔH ≈ −65 kJ/mol). 이 열이 식량으로 <b>전달</b>되어야 식량이 데워져요. 목표는 <b>60~85 °C</b>!"));
+    const need={cao:HP.cao,ration:1,water:1};
+    const r1=el("div","row");r1.append(el("b","","산화 칼슘"),stepper(()=>HP.cao,v=>HP.cao=v,1,8,v=>`${v*10} g`,()=>{HP.last=null;refreshWin()}));
+    const r2=el("div","row");r2.append(el("b","","넣을 물의 양"),stepper(()=>HP.water/5,v=>HP.water=v*5,1,8,v=>`${v*5} g`,()=>{HP.last=null;refreshWin()}));
+    const r3=el("div","row");for(const[w,t]of[[true,"🧣 단열 포장 (열 손실 적음)"],[false,"📭 열어 두기 (열 손실 많음)"]]){const bt=el("button","btn"+(HP.wrap===w?" on":""),t);bt.onclick=()=>{HP.wrap=w;HP.last=null;refreshWin()};r3.append(bt)}
+    const ok=Object.keys(need).every(k=>have(k)>=need[k]);
+    b.append(r1,r2,r3,el("div","","필요 재료: "+Object.keys(need).map(k=>`<span class="${have(k)>=need[k]?"ok":"no"}">${ITEMS[k].e}${ITEMS[k].n} ${have(k)}/${need[k]}</span>`).join(" · ")),el("div","note","산화 칼슘(10 g 봉지)과 전투 식량은 상점에서 살 수 있어요. 물은 강가에서."));
+    const go=el("button","btn"+(ok?" on":" dis"),"발열 팩 터뜨리기");
+    go.onclick=()=>{if(!ok)return;for(const k in need)take(k,need[k]);const r=heatPack(HP.cao*10,HP.water,HP.wrap);
+      const good=r.T>=60&&r.T<=85;let m;
+      if(good){give("hotration",1);m="🍱 딱 좋게 데워졌어요! ‘따뜻한 전투 식량’을 얻었어요.";if(!S.flags.heatDone){S.flags.heatDone=1;S.coins+=50;m+=" 첫 성공 🪙 +50"}}
+      else if(r.T<60)m="🥶 덜 데워졌어요. 열을 더 내거나, 열이 덜 빠져나가게 해 보세요.";
+      else m="🥵 너무 뜨거워요! 용기가 위험해요. 산화 칼슘을 줄여 보세요.";
+      HP.last={...r,cao:HP.cao*10,water:HP.water,wrap:HP.wrap,m};save();refreshWin()};
+    b.append(go);
+    const L=HP.last;
+    if(L){const c=el("div","note");c.innerHTML=`<b>${L.m}</b><br>반응한 물질의 양 <b>${L.mol.toFixed(2)} mol</b> · 나온 열 <b>${(L.q/1000).toFixed(1)} kJ</b> · 식량에 전달된 열 <b>${(L.qFood/1000).toFixed(1)} kJ</b> (${L.wrap?"70":"35"}%)<br>`
+        +`q = m·c·ΔT → ${(L.qFood/1000).toFixed(1)} kJ = ${HP_FOOD.m} g × ${HP_FOOD.c} J/g·°C × ΔT → 식량 온도 <b>${L.T.toFixed(0)} °C</b> (처음 ${HP_FOOD.t0} °C)<br>`
+        +(L.limit==="water"?`⚠ <b>물이 부족</b>해 산화 칼슘 약 ${L.leftCaO.toFixed(0)} g이 반응하지 못했어요.`:"산화 칼슘이 모두 반응했어요(물은 충분).");b.append(c)}
+    b.append(el("div","note","⚠ 게임 속 이론 모형이에요. 실제 산화 칼슘은 피부와 눈에 위험하니 직접 만들지 마세요. 전달 비율(70%·35%)은 비교용 값이에요."));
+  },620);
 }
 function pickDeco(p){S.placed=S.placed.filter(q=>q!==p);give(p.id,1)}
 function placeDeco(id){
@@ -1063,7 +1129,7 @@ async function chemChat(){
   await say(DN,`${CONCEPTS[k].t}에 대해 이야기해 볼까?\n\n${CONCEPTS[k].x}`);
 }
 // ---- 상점 ----
-const SHOPBUY=[["water",3],["sugar",6],["salt",6],["sand",3],["stick",3],["ice",8],["bottle",14],["notebook",60],["cap_n2",12],["cap_o2",12],["cap_he",16]];
+const SHOPBUY=[["water",3],["sugar",6],["salt",6],["sand",3],["stick",3],["ice",8],["bottle",14],["notebook",60],["cap_n2",12],["cap_o2",12],["cap_he",16],["cao",4],["ration",12]];
 async function shopTalk(){
   const c=await ask("상인 아보가드로","어서 와요! 연구 재료를 사거나, 만든 물건을 팔 수 있어요.",["거래하기","그냥 구경 왔어요"]);
   if(c===0)winShop();else await say("상인 아보가드로","편하게 구경해요! 1몰만큼 많이 사 가도 좋아요.");
@@ -1148,11 +1214,51 @@ function winKitchen(){
   },620);
 }
 // 기체 주사기
-const sy={V:8,T:300};
+const sy={V:8,T:300,mode:"PV",P:1};
+// 압력 고정 모드(샤를 법칙): 압력을 정하고 온도를 바꾸면 피스톤이 움직여 부피가 V = nRT / P 가 된다. 기록은 S.lab.iso(옛 저장에는 없으므로 그때 만든다).
+function buildCharles(b,n){
+  const iso=S.lab.iso||(S.lab.iso=[]);
+  b.append(el("div","note",`압력을 고정하고 온도를 올리거나 내려 보세요. 피스톤은 안팎의 압력이 같아질 때까지 움직여요. 기체 ${n} mol, V = nRT / P (R = 0.0821 atm·L/mol·K)`));
+  const pr=el("div","row"),tr=el("div","row"),out=el("div","note"),cvs=el("canvas");cvs.width=520;cvs.height=200;
+  const ps=el("input");ps.type="range";ps.min=.5;ps.max=3;ps.step=.5;ps.value=sy.P;
+  const ts=el("input");ts.type="range";ts.min=250;ts.max=400;ts.step=10;ts.value=sy.T;
+  const pl=el("b"),tl=el("b");pr.append(el("span","","고정 압력 P"),ps,pl);tr.append(el("span","","온도 T (가열·냉각)"),ts,tl);
+  const tableBox=el("div"),vol=(T,P)=>n*.0821*T/P;
+  function table(){tableBox.innerHTML="";if(!iso.length)return;tableBox.append(el("div","sub","📋 측정 기록 (압력 고정)"),el("div","",
+    `<table><tr><th>P (atm)</th><th>T (K)</th><th>V (L)</th><th>V/T (L/K)</th></tr>`+iso.slice(-8).map(r=>`<tr><td>${r.P}</td><td>${r.T}</td><td>${f2(r.V)}</td><td>${(r.V/r.T*1000).toFixed(2)}e-3</td></tr>`).join("")+`</table>`))}
+  function upd(){
+    sy.P=+ps.value;sy.T=+ts.value;const V=vol(sy.T,sy.P);pl.textContent=`${sy.P} atm`;tl.textContent=`${sy.T} K (${sy.T-273} °C)`;
+    out.innerHTML=`현재 부피 <b>V = ${f2(V)} L</b>　(V/T = ${(V/sy.T*1000).toFixed(2)}e-3 L/K — 압력이 같으면 온도를 바꿔도 이 값은 일정)`;
+    const c=cvs.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,520,200);
+    // 왼쪽: 주사기와 피스톤
+    const h=Math.min(150,V*11),base=180;
+    c.fillStyle=sy.T>=330?"#ffd9cc":sy.T<=280?"#d6ecff":"#e8f4ff";c.fillRect(30,base-h,70,h);
+    c.strokeStyle="#5a6a7a";c.lineWidth=3;c.strokeRect(30,20,70,160);
+    c.fillStyle="#8a8e96";c.fillRect(30,base-h-8,70,8);c.fillRect(61,base-h-34,8,26);
+    c.fillStyle="#4a7ee0";for(let i=0;i<14;i++){const x=38+(i*37)%56,y=base-6-((i*53)%100)/100*Math.max(4,h-12);c.beginPath();c.arc(x,y,2.5,0,7);c.fill()}
+    // 오른쪽: V–T 그래프 (0 K 까지 점선으로 연장)
+    const X=T=>150+T/400*350,Y=v=>180-v/14*160;
+    c.strokeStyle="#bbb";c.lineWidth=1;c.fillStyle="#666";c.font="11px sans-serif";
+    for(let v=0;v<=12;v+=4){c.beginPath();c.moveTo(150,Y(v));c.lineTo(500,Y(v));c.stroke();c.fillText(v+" L",122,Y(v)+4)}
+    for(let T=0;T<=400;T+=100)c.fillText(T+"K",X(T)-10,195);
+    c.strokeStyle="#e8804a";c.lineWidth=2;c.setLineDash([4,4]);c.beginPath();c.moveTo(X(0),Y(0));c.lineTo(X(250),Y(vol(250,sy.P)));c.stroke();c.setLineDash([]);
+    c.beginPath();c.moveTo(X(250),Y(vol(250,sy.P)));c.lineTo(X(400),Y(vol(400,sy.P)));c.stroke();
+    for(const r of iso){c.fillStyle=r.P===sy.P?"#4a7ee0":"#aab";c.beginPath();c.arc(X(r.T),Y(r.V),4,0,7);c.fill()}
+    c.fillStyle="#d03a3a";c.beginPath();c.arc(X(sy.T),Y(V),6,0,7);c.fill();
+  }
+  ps.oninput=upd;ts.oninput=upd;
+  const rec=el("button","btn","📝 측정 기록");rec.onclick=()=>{iso.push({P:sy.P,T:sy.T,V:vol(sy.T,sy.P)});if(iso.length>40)iso.shift();toast("측정값을 기록했어요.");table();upd()};
+  b.append(pr,tr,out,cvs,el("div","note","점선: 0 K 쪽으로 연장한 이론선(실제 기체는 그 전에 액체가 돼요). 압력·기체의 양이 일정하고 이상 기체로 볼 수 있을 때 성립해요."),rec,tableBox);
+  table();upd();
+}
 function winSyringe(){
   if(!have("syringe")&&!S.flags.syrMade){openWin("💉 기체 주사기 실험대",b=>b.append(el("div","note","주사기 모형이 필요해요. 제작대에서 만들어 보세요! (돌턴의 퀘스트에서 제작법을 배워요)")));return}
   openWin("💉 기체 주사기 실험대",b=>{
     const n=.2;
+    const md=el("div","row");
+    for(const[k,t]of[["PV","부피를 바꿔 압력 보기 (보일)"],["VT","압력 고정: 온도 → 부피 (샤를)"]]){const bt=el("button","btn"+(sy.mode===k?" on":""),t);bt.onclick=()=>{sy.mode=k;refreshWin()};md.append(bt)}
+    b.append(md);
+    if(sy.mode==="VT"){buildCharles(b,n);return}
     b.append(el("div","note",`주사기 안에는 기체 ${n} mol이 들어 있어요. 부피(V)와 온도(T)를 조절하며 압력(P)을 관찰하고, 측정 기록으로 남겨요. 이상 기체: P = nRT / V (R = 0.0821 atm·L/mol·K)`));
     const vv=el("div","row"),tt=el("div","row"),out=el("div","note"),cvs=el("canvas");cvs.width=520;cvs.height=190;
     const vs=el("input");vs.type="range";vs.min=1;vs.max=10;vs.step=.5;vs.value=sy.V;
@@ -1483,6 +1589,8 @@ function drawFurn(f){
   case"sink":R(x,y+2,w,h-2,"#d9b078");R(x+4,y+6,w-8,12,"#9fd0e8");R(x+w/2-1,y+3,2,5,"#aab");break;
   case"beakerbench":R(x,y+4,w,h-4,"#b07a4a");R(x,y+4,w,5,"#e0aa70");R(x+6,y-6,6,12,"#cfe8ff");R(x+6,y,6,6,"#6fd0ea");R(x+20,y-2,8,8,"#cfe8ff");R(x+20,y+2,8,4,"#e86a8a");R(x+36,y-8,5,14,"#cfe8ff");R(x+36,y-2,5,8,"#ffd84a");R(x+50,y-2,9,8,"#8a8e96");R(x+53,y-5,3,3,"#ff8a3a");break;
   case"craftbench":R(x,y+4,w,h-4,"#b07a4a");R(x,y+4,w,5,"#e0aa70");R(x+5,y-2,10,6,"#8a8e96");R(x+7,y-6,3,5,"#6a4424");R(x+22,y-2,12,8,"#cfd6dc");R(x+36,y-4,8,8,"#e8a838");break;
+  case"heatbench":{R(x,y+8,w,h-8,"#9a6a42");R(x,y+8,w,5,"#d89a62");R(x+7,y-1,18,10,"#5f6b52");R(x+6,y-3,20,3,"#7d8a6c");R(x+10,y+2,12,4,"#d8c38a");
+    for(let i=0;i<3;i++){const p=(time*.7+i/3)%1;R(x+10+i*6,y-6-Math.round(p*10),2,2,`rgba(255,255,255,${(.8*(1-p)).toFixed(2)})`)}break}
   case"syrbench":R(x,y+4,w,h-4,"#b07a4a");R(x,y+4,w,5,"#e0aa70");R(x+6,y-6,26,6,"#cfe8ff");R(x+6,y-5,16,4,"#9fd0e8");R(x+32,y-4,8,2,"#8a8e96");R(x+36,y-8,2,10,"#8a8e96");R(x+10,y-12,10,8,"#fff");R(x+14,y-11,1,4,"#d03a3a");break;
   case"mixbench":R(x,y+4,w,h-4,"#b07a4a");R(x,y+4,w,5,"#e0aa70");R(x+5,y-12,8,18,"#4a7ee0");R(x+17,y-12,8,18,"#e85a5a");R(x+29,y-12,8,18,"#e8b830");R(x+5,y-14,8,3,"#cfd6dc");R(x+17,y-14,8,3,"#cfd6dc");R(x+29,y-14,8,3,"#cfd6dc");if(!S.unlock.mixer){R(x,y-14,w,34,"rgba(60,60,70,.28)");for(let i=0;i<w;i+=6){R(x+i,y+6,3,5,"#f0c040");R(x+i+3,y+6,3,5,"#3a3a3a")}R(x,y+5,w,1,"#2a2a2a");R(x,y+11,w,1,"#2a2a2a");R(x+w/2-4,y-8,8,6,"#cfd6dc");R(x+w/2-3,y-12,6,5,"#8a96a8");R(x+w/2-2,y-11,4,3,"#3a4256");R(x+w/2-1,y-5,2,2,"#3a4256")}break;
   case"toolrack":R(x,y+2,w,h-2,"#8a5a34");R(x+4,y+6,3,18,"#9aa3ad");R(x+6,y+4,8,4,"#6a4424");R(x+22,y+6,2,16,"#cfd6dc");R(x+34,y+8,12,3,"#d03a3a");R(x+48,y+6,8,8,"#cfe8ff");break;
