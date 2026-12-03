@@ -920,7 +920,7 @@ function movePlayer(dt){
   if(!want)runWarned=false;
   if(!P.moving){if(window.VIEW3D)VIEW3D.release();return}
   if(ax&&ay){ax*=.7071;ay*=.7071}
-  if(window.VIEW3D&&scene==="out")[ax,ay]=VIEW3D.steer(ax,ay);   // 3D 섬에서는 방향키가 카메라 기준
+  if(window.VIEW3D&&VIEW3D.rotates(scene))[ax,ay]=VIEW3D.steer(ax,ay);   // 3D 섬·광장에서는 방향키가 카메라 기준
   if(Math.abs(ax)>=Math.abs(ay))P.dir=ax>0?2:1;else P.dir=ay>0?0:3;
   const run=want&&S.food>RUN.min,sp=(run?RUN.run:RUN.walk)*dt,ox=P.x,oy=P.y;
   let nx=P.x+ax*sp;if(!boxHit(nx,P.y))P.x=nx;
@@ -1793,7 +1793,16 @@ function render3dIsland(){
   if(scene==="out")for(const b of BLD){const[sx,sy]=VIEW3D.project((b.tx+2.5)*16,(b.ty+3)*16,2.9);if(Math.hypot((b.tx+2.5)*16-P.x,(b.ty+3)*16-P.y)<190)name(sx,sy,b.name,"#fff7d6")}
   if(scene==="out"&&Math.hypot(P.x-D.x,P.y-D.y)<110){const[sx,sy]=VIEW3D.project(D.x,D.y,2.1);name(sx,sy,"돌턴 박사","#c8e8ff")}
   if(scene==="shop"){const[sx,sy]=VIEW3D.project(KEEPER.x,KEEPER.y,2);name(sx,sy,"아보가드로","#ffe8b0")}
-  if(target&&!busy()){const t=target,[sx,sy]=VIEW3D.project(t.rx+t.rw/2,t.ry+(scene==="out"?t.rh/2:t.rh),1.9);drawPrompt(sx,sy,t)}
+  if(scene==="plaza"){
+    const who=(x,y,n)=>{const[sx,sy]=VIEW3D.project(x,y,2.05);name(sx,sy,n,"#fff7d6")},emo=(x,y,e)=>{const[sx,sy]=VIEW3D.project(x,y,2.7);drawEmote(sx,sy,e)};
+    {const[sx,sy]=VIEW3D.project(27*16+8,21*16+12,2.1);name(sx,sy,DN,"#c8e8ff")}
+    for(const u in NET.remote){const r=NET.remote[u];who(r.x,r.y,r.n)}
+    who(P.x,P.y,S.flags.nick||"나");
+    for(const u in NET.remote){const r=NET.remote[u];if(r.emo)emo(r.x,r.y,r.emo)}
+    if(PLZ.myEmo)emo(P.x,P.y,PLZ.myEmo);
+    if(RD.flash>0&&!REDUCE){const f=RD.flash/.9;ctx.fillStyle=`rgba(${RD.flashSt==="won"?"150,240,160":RD.flashSt==="lost"?"90,90,100":"255,255,255"},${(f*f*.35).toFixed(3)})`;ctx.fillRect(0,0,960,600)}
+  }
+  if(target&&!busy()){const t=target,open=scene==="out"||scene==="plaza",[sx,sy]=VIEW3D.project(t.rx+t.rw/2,t.ry+(open?t.rh/2:t.rh),t.rh>32?3.9:1.9);drawPrompt(sx,sy,t)}
   for(const f of floaters){const[sx,sy]=VIEW3D.project(f.x,f.y+26,2+f.a);ctx.globalAlpha=1-f.a;name(sx,sy,f.t,"#fff7d6");ctx.globalAlpha=1}
   if(fade.a>0){ctx.fillStyle=`rgba(20,16,24,${fade.a})`;ctx.fillRect(0,0,960,600)}
 }
@@ -2089,16 +2098,16 @@ function plazaRender(fr,dr){
   btDraw(dr);
   labels.push([P.x,P.y-33,S.flags.nick||"나"]);
 }
+function drawEmote(sx,sy,emo){   // 화면 좌표(960×600)
+  const age=time-emo.t;if(age>3.2)return;sy-=Math.min(age,.4)*24;
+  ctx.globalAlpha=age>2.6?1-(age-2.6)/.6:1;ctx.textAlign="center";ctx.font="28px sans-serif";
+  ctx.fillStyle="rgba(255,251,234,.95)";ctx.strokeStyle="#9b6b43";ctx.lineWidth=3;
+  ctx.beginPath();ctx.roundRect(sx-24,sy-30,48,40,12);ctx.fill();ctx.stroke();
+  ctx.fillStyle="#000";ctx.fillText(EMOTES[emo.id-1],sx,sy+1);ctx.globalAlpha=1;
+}
 function plazaOverlay(){
   btOverlay();
-  const draw=(x,y,emo)=>{
-    const age=time-emo.t;if(age>3.2)return;
-    const sx=(x-cam.x)*SC,sy=(y-cam.y-46)*SC-Math.min(age,.4)*24;
-    ctx.globalAlpha=age>2.6?1-(age-2.6)/.6:1;ctx.textAlign="center";ctx.font="28px sans-serif";
-    ctx.fillStyle="rgba(255,251,234,.95)";ctx.strokeStyle="#9b6b43";ctx.lineWidth=3;
-    ctx.beginPath();ctx.roundRect(sx-24,sy-30,48,40,12);ctx.fill();ctx.stroke();
-    ctx.fillStyle="#000";ctx.fillText(EMOTES[emo.id-1],sx,sy+1);ctx.globalAlpha=1;
-  };
+  const draw=(x,y,emo)=>drawEmote((x-cam.x)*SC,(y-cam.y-46)*SC,emo);
   if(PLZ.myEmo)draw(P.x,P.y,PLZ.myEmo);
   for(const uid in NET.remote){const r=NET.remote[uid];if(r.emo)draw(r.x,r.y,r.emo)}
 }
