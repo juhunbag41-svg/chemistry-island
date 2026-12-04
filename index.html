@@ -276,6 +276,7 @@ const ITEMS={
  sand:{n:"모래",e:"🏖️",p:1,d:"해변에서 판 고운 모래. 유리병의 재료."},
  stick:{n:"나뭇가지",e:"🪵",p:2,d:"나무를 흔들면 떨어진다. 제작 재료."},
  ironore:{n:"철광석",e:"🪨",p:6,d:"산화 철이 많이 든 붉은 돌. 채굴섬의 채석장에서 캔다. 철은 이 광석에서 산소를 떼어 내(환원) 얻는다."},
+ starore:{n:"별빛 광석",e:"✨",p:20,d:"밤하늘처럼 반짝이는 게임 속 가상의 광물. 유물의 연대를 아주 정확하게 알아내면 받는다."},
  flower:{n:"꽃",e:"🌼",p:4,d:"풀밭에서 꺾은 예쁜 꽃."},
  notefrag:{n:"노트 조각",e:"📄",p:3,d:"섬 곳곳에 흩어진 연구 기록 조각. 3장을 모으면 노트가 된다."},
  cao:{n:"산화 칼슘 10 g",e:"⚪",p:1,d:"물과 만나면 열을 내며 수산화 칼슘이 된다(발열 반응). 발열 팩의 재료."},
@@ -310,8 +311,21 @@ const CONCEPTS={
  gaslaw:{t:"기체의 법칙",x:"온도·양이 일정하면 PV는 일정(보일 법칙). 부피·양이 일정하면 압력은 절대 온도에 비례(게이뤼삭). 이상 기체 상태 방정식: PV = nRT."},
  partial:{t:"돌턴의 부분 압력 법칙",x:"혼합 기체의 전체 압력은 각 기체 부분 압력의 합이다. 각 기체의 부분 압력은 몰분율 × 전체 압력이다."},
  hbond:{t:"수소 결합과 얼음",x:"물 분자 사이의 수소 결합 때문에 얼음은 빈 공간이 많은 육각 구조를 이룬다. 그래서 얼음의 밀도가 물보다 작아 물에 뜬다."},
- tension:{t:"표면 장력",x:"물 분자 사이 인력(수소 결합) 때문에 물 표면은 팽팽한 막처럼 행동한다. 가벼운 소금쟁이는 이 표면 장력 덕에 물 위에 머문다."}
+ tension:{t:"표면 장력",x:"물 분자 사이 인력(수소 결합) 때문에 물 표면은 팽팽한 막처럼 행동한다. 가벼운 소금쟁이는 이 표면 장력 덕에 물 위에 머문다."},
+ halflife:{t:"반감기와 연대 측정",x:"방사성 탄소(C-14)는 약 5730년마다 절반으로 줄어든다. 생물은 죽은 뒤 C-14를 새로 받아들이지 않으므로, 남은 비율로 나무·뼈·천 같은 유물의 연대를 알 수 있다. t = 5730 × log₂(100 ÷ 남은 %). 금속이나 돌에는 이 방법을 쓸 수 없다."}
 };
+// ----- 유물(채굴섬 발굴터) : org=생물에서 온 것(C-14 로 잴 수 있음) -----
+const RELICS={
+ bowl:{n:"나무 그릇 조각",e:"🥣",org:1,from:"나무를 깎아 만든 것"},
+ needle:{n:"뼈바늘",e:"🦴",org:1,from:"동물의 뼈를 갈아 만든 것"},
+ cloth:{n:"삼베 천 조각",e:"🧵",org:1,from:"삼(식물)의 섬유로 짠 것"},
+ coal:{n:"숯 덩어리",e:"⚫",org:1,from:"옛 화덕에서 타고 남은 나무"},
+ mirror:{n:"청동 거울 조각",e:"🪞",org:0,from:"구리와 주석을 녹여 만든 금속"},
+ axe:{n:"돌도끼",e:"🪨",org:0,from:"암석을 깨고 갈아 만든 것"},
+ ring:{n:"금귀걸이",e:"💍",org:0,from:"금(금속)을 두드려 만든 것"}
+};
+const HALF=5730,RELIC_MAX=9,RELIC_PCT={easy:[50,25,12.5],normal:[100*Math.SQRT1_2,50*Math.SQRT1_2],hard:[60,80]};
+const relicAge=pct=>HALF*Math.log2(100/pct);
 const have=id=>S.inv[id]||0;
 const solHave=(s,n)=>Object.keys(S.inv).some(k=>{const m=k.match(/^sol_(\w+)_(\d)$/);return m&&m[1]===s&&+m[2]>=n&&S.inv[k]>0});
 function takeSol(s,n){for(let i=n;i<=4;i++){const k=`sol_${s}_${i}`;if(have(k)>0){take(k,1);return true}}return false}
@@ -407,7 +421,7 @@ const EVENTS=[
 ];
 
 // ================= 상태 =================
-function newState(){return{day:1,min:480,coins:20,inv:{},q:{},unlock:{},rec:{},lab:{sol:[],gas:[],mix:[]},flags:{},nodes:{},trees:{},placed:[],evDone:{},notes:{},shirt:0,food:100}}
+function newState(){return{day:1,min:480,coins:20,inv:{},q:{},unlock:{},rec:{},lab:{sol:[],gas:[],mix:[]},flags:{},nodes:{},trees:{},placed:[],evDone:{},notes:{},shirt:0,food:100,relics:[]}}
 let S=newState();
 let scene="out",time=0,started=false;
 const SHIRTS=["#e86a6a","#4a9ee0","#6bc16b","#f0b840","#b17ae0"];
@@ -419,7 +433,7 @@ let saveWarned=false;
 function save(){try{const out=scene==="out"?[P.x,P.y]:lastOut;localStorage.setItem(SAVE,JSON.stringify({S,px:out[0],py:out[1],dx:D.x,dy:D.y}));return true}catch(e){
   if(!saveWarned){saveWarned=true;toast("⚠️ 이 환경에서는 저장이 막혀 있어요. 파일을 크롬·엣지에서 직접 열면 저장돼요.",5000)}return false}}
 let lastOut=[0,0];
-function loadSave(){try{const j=JSON.parse(localStorage.getItem(SAVE));if(!j)return false;S=Object.assign(newState(),j.S);if(!Number.isFinite(S.coins))S.coins=0;if(!Number.isFinite(S.food))S.food=100;S.food=Math.min(100,Math.max(0,S.food));P.x=j.px;P.y=j.py;D.x=j.dx;D.y=j.dy;return true}catch(e){return false}}
+function loadSave(){try{const j=JSON.parse(localStorage.getItem(SAVE));if(!j)return false;S=Object.assign(newState(),j.S);if(!Number.isFinite(S.coins))S.coins=0;if(!Number.isFinite(S.food))S.food=100;S.food=Math.min(100,Math.max(0,S.food));S.relics=Array.isArray(S.relics)?S.relics.filter(r=>r&&RELICS[r.k]&&(!RELICS[r.k].org||(r.pct>0&&r.pct<100))).slice(0,RELIC_MAX):[];P.x=j.px;P.y=j.py;D.x=j.dx;D.y=j.dy;return true}catch(e){return false}}
 function give(id,n=1){S.inv[id]=have(id)+n;if(scene&&started)floaters.push({x:P.x,y:P.y-26,t:`+${n} ${ITEMS[id].e} ${ITEMS[id].n}`,a:0})}
 function take(id,n=1){S.inv[id]=have(id)-n;if(S.inv[id]<=0)delete S.inv[id]}
 
@@ -1452,7 +1466,7 @@ function winJournal(tab){
       if(dn.length)b.append(el("div","sub","완료한 퀘스트"),el("div","",dn.map(i=>"✅ "+QUESTS[i].title).join("<br>")));
     }else{
       const ks=Object.keys(CONCEPTS);
-      for(const k of ks){const c=CONCEPTS[k];b.append(el("div","rec",S.notes[k]?`<div class="info"><b>📘 ${c.t}</b><br><small>${c.x}</small></div>`:`<div class="info"><b>❔ 아직 모르는 개념</b><br><small>퀘스트를 진행하면 도감이 채워져요.</small></div>`))}
+      for(const k of ks){const c=CONCEPTS[k];b.append(el("div","rec",S.notes[k]?`<div class="info"><b>📘 ${c.t}</b><br><small>${c.x}</small></div>`:`<div class="info"><b>❔ 아직 모르는 개념</b><br><small>퀘스트와 탐험을 진행하면 도감이 채워져요.</small></div>`))}
     }
   },600);
 }
@@ -1473,7 +1487,7 @@ function winMap(){
 }
 function winHelp(){
   openWin("❓ 도움말",b=>{
-    b.append(el("div","",`<b>이동</b> 방향키 / WASD<br><b>상호작용</b> E · Space · Enter (바라보는 방향의 대상)<br><b>보관함</b> I　<b>일지</b> Q　<b>지도</b> M　<b>닫기</b> Esc<br><br>🌿 <b>모으기</b> 강물(물), 사탕수수(설탕), 해변 바위(소금), 모래 X표(모래), 나무 흔들기(나뭇가지), 꽃, 반짝이는 종이<br>⛏️ <b>채굴섬</b> 돌턴의 두 번째 퀘스트 뒤 남쪽 해변 선착장에서 배 → 채석장의 철광석(바위마다 하루 1번)<br>🔨 <b>만들기</b> 공방 제작대 / 요리방 용액 실험 / 기체 실험대<br>🛍️ <b>팔기·사기</b> 상점 계산대<br>🪴 <b>꾸미기</b> 보관함에서 꾸미기 아이템 선택 → ‘내려놓기’ (놓은 것은 E로 다시 거둘 수 있어요)<br>😴 <b>잠자기</b> 내 집 침대 → 새 하루, 재료 다시 자람<br>🌐 <b>광장</b> 동쪽 이벤트 광장의 포털 → 공용 광장 (숫자 1~8 이모티콘, 채팅 없음). 가운데 솥 골렘과 협동 레이드: 증기 압력 내림 → 과열 제어(용질·압력에 따른 끓는점, 끓어 넘침) → 돌턴의 분압 법칙. 솥 불안정도 게이지가 가득 차기 전에 진정시켜요.<br><br>돌턴 박사는 섬을 산책하기도 해요. 일지(Q)에서 지금 어디쯤 있는지 알 수 있어요.`));
+    b.append(el("div","",`<b>이동</b> 방향키 / WASD<br><b>상호작용</b> E · Space · Enter (바라보는 방향의 대상)<br><b>보관함</b> I　<b>일지</b> Q　<b>지도</b> M　<b>닫기</b> Esc<br><br>🌿 <b>모으기</b> 강물(물), 사탕수수(설탕), 해변 바위(소금), 모래 X표(모래), 나무 흔들기(나뭇가지), 꽃, 반짝이는 종이<br>⛏️ <b>채굴섬</b> 돌턴의 두 번째 퀘스트 뒤 남쪽 해변 선착장에서 배 → 채석장의 철광석(바위마다 하루 1번), 발굴터의 유물(3곳, 하루 1번) → 연구 천막에서 반감기로 연대 측정<br>🔨 <b>만들기</b> 공방 제작대 / 요리방 용액 실험 / 기체 실험대<br>🛍️ <b>팔기·사기</b> 상점 계산대<br>🪴 <b>꾸미기</b> 보관함에서 꾸미기 아이템 선택 → ‘내려놓기’ (놓은 것은 E로 다시 거둘 수 있어요)<br>😴 <b>잠자기</b> 내 집 침대 → 새 하루, 재료 다시 자람<br>🌐 <b>광장</b> 동쪽 이벤트 광장의 포털 → 공용 광장 (숫자 1~8 이모티콘, 채팅 없음). 가운데 솥 골렘과 협동 레이드: 증기 압력 내림 → 과열 제어(용질·압력에 따른 끓는점, 끓어 넘침) → 돌턴의 분압 법칙. 솥 불안정도 게이지가 가득 차기 전에 진정시켜요.<br><br>돌턴 박사는 섬을 산책하기도 해요. 일지(Q)에서 지금 어디쯤 있는지 알 수 있어요.`));
     const db=el("button","btn","🔒 개발자 모드");db.onclick=devGate;b.append(db);
   },420);
 }
@@ -1655,6 +1669,9 @@ function drawNode(n,fr){
   case"salt":if(used){R(x+4,y+11,8,3,"#cfd6dc")}else{R(x+2,y+11,12,3,"rgba(0,0,0,.15)");R(x+3,y+6,10,8,"#e8eef4");R(x+5,y+3,6,6,"#fff");R(x+6,y+4,2,2,"#cfe8ff");if(Math.floor(time*2+n.tx)%3===0)R(x+10,y+4,1,1,"#fff")}break;
   case"dig":if(used){R(x+4,y+9,8,4,"#caa86a");R(x+5,y+10,6,2,"#9a7a44")}else{R(x+5,y+8,6,5,"#e0c27a");R(x+6,y+9,1,1,"#a8884a");R(x+9,y+11,1,1,"#a8884a");R(x+4,y+6,1,1,"#a8884a");R(x+11,y+6,1,1,"#a8884a");R(x+7,y+7,1,1,"#a8884a")}break;
   case"flower":R(x+7,y+8,1,6,"#4aa04a");if(used){R(x+6,y+12,3,2,"#6bc16b")}else{const s=Math.round(wnd(n.tx,n.ty)*.9);R(x+5+s,y+5,5,5,n.col);R(x+7+s,y+3,1,2,n.col);R(x+7+s,y+10,1,1,n.col);R(x+3+s,y+7,2,1,n.col);R(x+10+s,y+7,2,1,n.col);R(x+7+s,y+7,1,1,"#ffe27a")}break;
+  case"relic":R(x+1,y+2,14,13,"#a98a58");R(x+2,y+3,12,11,used?"#6a5236":"#c9a972");
+    if(used){R(x+4,y+6,8,5,"#4a3924");R(x+10,y+1,6,4,"#b39463");R(x+11,y,4,2,"#c9a972")}
+    else{for(let i=0;i<7;i++){R(x+5+i,y+5+i,2,1,"#8a4a30");R(x+10-i,y+5+i,2,1,"#8a4a30")}if(Math.floor(time*2.5+n.tx)%4===0){R(x+13,y,1,3,"#fff08a");R(x+12,y+1,3,1,"#fff08a")}}break;
   case"ore":if(used){R(x+2,y+12,12,2,"rgba(0,0,0,.14)");R(x+3,y+10,4,3,"#8f877c");R(x+8,y+11,5,2,"#a49b8e");R(x+6,y+9,3,2,"#7a7268")}
     else{R(x,y+13,16,3,"rgba(0,0,0,.2)");R(x+1,y+5,14,9,"#5e554e");R(x+3,y+2,10,4,"#5e554e");R(x+2,y+6,12,7,"#8d8278");R(x+4,y+3,8,4,"#a59a8e");R(x+5,y+3,4,1,"#d2c9bc");
       R(x+3,y+9,4,2,"#b5522f");R(x+6,y+7,3,2,"#d9784a");R(x+10,y+5,2,3,"#b5522f");R(x+9,y+10,4,2,"#d9784a");R(x+12,y+8,2,2,"#b5522f");
@@ -3772,6 +3789,7 @@ async function talkDaltonPlaza(){
 // 광석은 본섬 재료와 같은 S.nodes 를 써서 바위마다 하루 한 번 캘 수 있고, 날이 바뀌면 다시 생긴다.
 const MIW=50,MIH=34;
 const MINE={built:false,tiles:new Uint8Array(MIW*MIH),solid:new Uint8Array(MIW*MIH),objs:[],inter:[],ground:null,gsp:null,spawn:[25*16,29*16+8]};
+const MINE_RELIC=[[15,24],[17,23],[17,25]];
 const MINE_ORE=[[17,10],[22,9],[28,9],[33,11],[15,14],[20,13],[26,12],[31,15],[36,14],[18,18],[29,19],[34,18]];
 const mtile=(x,y)=>x<0||y<0||x>=MIW||y>=MIH?0:MINE.tiles[y*MIW+x];
 function blockedMine(tx,ty){return tx<0||ty<0||tx>=MIW||ty>=MIH||!landT(MINE.tiles[ty*MIW+tx])||!!MINE.solid[ty*MIW+tx]}
@@ -3786,9 +3804,12 @@ function buildMineOnce(){
   for(let y=0;y<MIH;y++)for(let x=0;x<MIW;x++){const dx=(x+.5-25.5)/14,dy=(y+.5-14)/8.2,n=Math.sin(x*1.3)*.07+Math.sin(y*1.7+x*.5)*.06;if(dx*dx+dy*dy<1+n&&landT(Tl[idx(x,y)]))Tl[idx(x,y)]=T.PLAZA}
   for(let y=20;y<=26;y++)for(let x=24;x<=25;x++)if(Tl[idx(x,y)]!==T.PLAZA)Tl[idx(x,y)]=T.PATH;
   for(let y=27;y<=31;y++)for(let x=24;x<=25;x++)Tl[idx(x,y)]=T.DECK;
+  // 발굴터(흙바닥)와 두 갈래 길
+  for(let y=23;y<=26;y++)for(let x=13;x<=19;x++)if(landT(Tl[idx(x,y)]))Tl[idx(x,y)]=T.PATH;
+  for(let x=20;x<=32;x++)if(Tl[idx(x,24)]!==T.PLAZA&&Tl[idx(x,24)]!==T.DECK)Tl[idx(x,24)]=T.PATH;
   const used=new Uint8Array(MIW*MIH),keep=(x1,y1,x2,y2)=>{for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++)used[idx(x,y)]=1};
   const add=(o,solid=true)=>{MINE.objs.push(o);for(let j=0;j<o.th;j++)for(let i=0;i<o.tw;i++){used[idx(o.tx+i,o.ty+j)]=1;if(solid)MINE.solid[idx(o.tx+i,o.ty+j)]=1}};
-  keep(22,20,27,31);
+  keep(22,20,27,31);keep(12,22,21,27);keep(20,24,23,24);keep(26,20,34,25);
   // 채석장 북쪽 절벽
   for(let x=13;x<=38;x++){let y=0;while(y<MIH&&Tl[idx(x,y)]!==T.PLAZA)y++;if(y<14)add({k:"mn",sub:"cliff",tx:x,ty:y,tw:1,th:1,sy:(y+1)*16})}
   // 철광석 바위
@@ -3796,10 +3817,19 @@ function buildMineOnce(){
     const n={id:"mine_ore"+i,kind:"ore",tx:x,ty:y,item:"ironore",max:1};
     add({k:"node",n,tx:x,ty:y,tw:1,th:1,sy:(y+1)*16});
     MINE.inter.push({rx:x*16,ry:y*16,rw:16,rh:16,label:()=>(S.nodes[n.id]||0)>=n.max?"빈 광맥 (내일 다시)":"⛏️ 철광석 캐기",act:()=>mineOre(n)})});
+  // 발굴터: 유물 지점 3곳(하루마다 다시 생긴다)과 말뚝
+  MINE_RELIC.forEach(([x,y],i)=>{
+    const n={id:"mine_relic"+i,kind:"relic",tx:x,ty:y,item:null,max:1};
+    add({k:"node",n,tx:x,ty:y,tw:1,th:1,sy:y*16},false);
+    MINE.inter.push({rx:x*16,ry:y*16,rw:16,rh:16,label:()=>(S.nodes[n.id]||0)>=n.max?"파낸 자리 (내일 다시)":"🏺 유물 발굴하기",act:()=>digRelic(n)})});
+  [[13,23],[19,23],[13,26],[19,26]].forEach(([x,y],i)=>add({k:"mn",sub:"post",tx:x,ty:y,tw:1,th:1,sy:(y+1)*16,name:i===0?"발굴터":""}));
+  // 연구 천막: 연대 측정기
+  add({k:"mn",sub:"tent",tx:30,ty:21,tw:3,th:2,sy:23*16});
+  MINE.inter.push({rx:30*16,ry:22*16,rw:48,rh:16,label:()=>S.relics.length?`🔬 연대 측정기 (유물 ${S.relics.length}개)`:"🔬 연대 측정기 살펴보기",act:()=>winDating()});
   add({k:"mn",sub:"cart",tx:28,ty:23,tw:2,th:1,sy:24*16});
   MINE.inter.push({rx:28*16,ry:23*16,rw:32,rh:16,label:()=>"광석 수레 보기",act:()=>msg(`낡은 광석 수레다.\n지금 가진 철광석: ${have("ironore")}개`)});
   add({k:"sign",tx:22,ty:25,tw:1,th:1,sy:26*16});
-  MINE.inter.push({rx:22*16,ry:25*16,rw:16,rh:16,label:()=>"안내판 읽기",act:()=>msg("⛏️ 채굴섬\n⬆ 채석장: 붉은 줄무늬 바위가 철광석이에요. 바위마다 하루 한 번 캘 수 있어요.\n⬇ 선착장: 배를 타면 내 섬으로 돌아가요.")});
+  MINE.inter.push({rx:22*16,ry:25*16,rw:16,rh:16,label:()=>"안내판 읽기",act:()=>msg("⛏️ 채굴섬\n⬆ 채석장: 붉은 줄무늬 바위가 철광석이에요. 바위마다 하루 한 번 캘 수 있어요.\n⬅ 발굴터: 유물 지점 3곳, 하루마다 다시 생겨요.\n➡ 연구 천막: 유물의 연대를 재요.\n⬇ 선착장: 배를 타면 내 섬으로 돌아가요.")});
   add({k:"plz",sub:"boat",tx:24,ty:32,tw:2,th:1,sy:33*16},false);
   MINE.inter.push({rx:24*16,ry:32*16,rw:32,rh:16,label:()=>"⛵ 배 타고 내 섬으로 돌아가기",act:()=>askLeaveMine()});
   // 나무·바위·풀(장식)
@@ -3845,6 +3875,16 @@ function drawMineObj(o){
     R(x+2+h%5,y-top+10,6,5,"#857a6c");R(x+8+h%4,y+3,5,6,"#7d7265");R(x+1,y+6,5,4,"#928675");R(x+(h>>>4)%12,y-top+9,1,9,"#4f463e");
     if(h%5===0){R(x+9,y+1,3,2,"#b5522f");R(x+11,y+3,2,1,"#d9784a")}
     R(x,y+14,16,2,"#4f463e");R(x,y+16,16,2,"rgba(0,0,0,.18)");
+  }else if(o.sub==="post"){
+    R(x+6,y+3,4,11,"#8a5a34");R(x+6,y+3,4,2,"#d4a066");R(x+7,y+6,2,2,"#e86a6a");R(x+5,y+13,6,2,"rgba(0,0,0,.2)");
+    if(o.name)labels.push([x+56,y-8,o.name]);
+  }else if(o.sub==="tent"){
+    R(x+1,y+29,46,4,"rgba(0,0,0,.2)");
+    for(let i=0;i<22;i++){const w=6+i*2;R(x+24-(w>>1),y-8+i,w,1,i%7<4?"#e9dcc0":"#d8c7a4")}
+    R(x+2,y+14,44,16,"#d8c7a4");R(x+2,y+14,44,2,"#b9a680");R(x+16,y+13,16,17,"#4a3a2c");R(x+14,y+13,3,17,"#f2e8d0");R(x+31,y+13,3,17,"#f2e8d0");
+    R(x+19,y+21,10,2,"#b07a4a");R(x+20,y+16,5,5,"#cfe8ff");R(x+21,y+18,3,3,"#6fd0ea");R(x+26,y+18,2,3,Math.floor(time*2)%2?"#8ee08e":"#4a8a4a");
+    R(x+23,y-14,2,7,"#6a4424");R(x+25,y-14,9,5,"#e86a6a");
+    labels.push([x+24,y-16,"연구 천막"]);
   }else if(o.sub==="cart"){
     R(x+2,y+13,28,3,"rgba(0,0,0,.2)");R(x+3,y+3,26,9,"#7a5636");R(x+3,y+3,26,2,"#b98a5c");R(x+5,y+7,22,1,"#5b3e26");
     R(x+6,y-1,7,5,"#8d8278");R(x+12,y-3,8,7,"#a59a8e");R(x+19,y,6,4,"#8d8278");R(x+14,y-1,3,2,"#d9784a");R(x+8,y+1,2,2,"#b5522f");
@@ -3854,6 +3894,82 @@ function drawMineObj(o){
 function mineOre(n){
   if((S.nodes[n.id]||0)<n.max&&!S.flags.firstOre){S.flags.firstOre=1;toast("🪨 첫 철광석! 산화 철이 많이 든 돌이에요.\n산소를 떼어 내면(환원) 철이 돼요.",5200)}
   useNode(n);
+}
+// ----- 발굴과 연대 측정 -----
+function digRelic(n){
+  if((S.nodes[n.id]||0)>=n.max){toast("이미 파 본 자리예요. 내일 다시 와 보자.");return}
+  if(S.relics.length>=RELIC_MAX){toast("아직 살펴보지 않은 유물이 너무 많아요.\n연구 천막에서 먼저 연대를 재 주세요.");return}
+  const cnt=S.flags.relicN||0,org=cnt%4!==2,pool=Object.keys(RELICS).filter(k=>!!RELICS[k].org===org),rand=a=>a[Math.floor(Math.random()*a.length)],k=rand(pool),r={k};
+  if(org)r.pct=rand(RELIC_PCT[rand(cnt<2?["easy"]:cnt<5?["easy","normal"]:["easy","normal","hard"])]);
+  S.relics.push(r);S.flags.relicN=cnt+1;S.nodes[n.id]=1;
+  floaters.push({x:P.x,y:P.y-26,t:`${RELICS[k].e} ${RELICS[k].n}`,a:0});
+  toast(`🏺 유물 발견: ${RELICS[k].n}\n연구 천막의 연대 측정기에서 살펴보세요.`,4200);save();
+}
+// 오차에 따른 보상(게임 수치): 5% 이내 40코인+별빛 광석, 15% 이내 25코인, 그 밖 5코인
+const dateReward=err=>err<=.05?{coin:40,star:1}:err<=.15?{coin:25,star:0}:{coin:5,star:0};
+const DATE={r:null,guess:0,msg:"",res:null};
+function dateJudge(can){
+  const r=DATE.r;if(!r||S.relics.indexOf(r)<0)return;const R_=RELICS[r.k];
+  if(R_.org){
+    if(can){r.ok=1;DATE.msg="";DATE.guess=0}else{DATE.msg=`다시 생각해 보세요. ${R_.n}은(는) ${R_.from}이에요. 살아 있을 때 C-14를 받아들였을까요?`}
+  }else if(!can){
+    const coin=r.miss?5:15;S.coins+=coin;S.relics.splice(S.relics.indexOf(r),1);learn("halflife");
+    DATE.res={title:"✅ 맞아요. 이 방법으로는 잴 수 없어요.",body:`${R_.n}은(는) ${R_.from}이라 생물처럼 C-14를 받아들이지 않았어요. 이런 유물은 같은 층에서 나온 숯·뼈를 재거나 다른 방법을 써요.`,reward:`🪙 ${coin}코인`};DATE.r=null;DATE.msg="";
+  }else{r.miss=1;DATE.msg=`다시 생각해 보세요. ${R_.n}은(는) ${R_.from}이에요. C-14 연대 측정은 생물에서 온 것에만 쓸 수 있어요.`}
+  updateHud();save();refreshWin();
+}
+function dateSolve(pct){
+  const lg=Math.log2(100/pct),age=Math.round(HALF*lg),whole=Math.abs(lg-Math.round(lg))<1e-6;
+  return whole?`남은 ${+pct.toFixed(1)}% = (1/2)을 ${Math.round(lg)}번 곱한 값 → 반감기가 ${Math.round(lg)}번 지남 → ${Math.round(lg)} × ${HALF} = <b>${age}년</b>`
+    :`t = ${HALF} × log₂(100 ÷ ${pct.toFixed(1)}) = ${HALF} × ${lg.toFixed(3)} ≈ <b>${age}년</b>`;
+}
+function dateSubmit(){
+  const r=DATE.r;if(!r||!r.ok||S.relics.indexOf(r)<0||!(DATE.guess>0))return;
+  const age=relicAge(r.pct),err=Math.abs(DATE.guess-age)/age,w=dateReward(err);
+  S.relics.splice(S.relics.indexOf(r),1);S.coins+=w.coin;if(w.star)give("starore",w.star);learn("halflife");
+  DATE.res={title:err<=.05?"🎯 아주 정확해요!":err<=.15?"👍 거의 맞았어요.":"🔍 차이가 커요. 풀이를 확인해 보세요.",
+    body:`내 판정 <b>${DATE.guess}년</b> · 계산한 연대 <b>${Math.round(age)}년</b> · 오차 <b>${(err*100).toFixed(1)}%</b><br>${dateSolve(r.pct)}<br><small>실제 연구에서는 보정 곡선을 함께 써서 오차를 줄여요.</small>`,
+    reward:`🪙 ${w.coin}코인${w.star?" · ✨ 별빛 광석 1개":""}`};
+  DATE.r=null;updateHud();save();refreshWin();
+}
+const DATE_MAX=24000;
+function drawDecay(c,pct,guess){
+  const x=c.getContext("2d"),W=c.width,H=c.height,L=46,Rm=14,Tp=10,Bt=36,px=t=>L+t/DATE_MAX*(W-L-Rm),py=v=>Tp+(1-v/100)*(H-Tp-Bt);
+  x.fillStyle="#fff";x.fillRect(0,0,W,H);x.font="12px "+FONT;x.lineWidth=1;
+  x.textAlign="right";for(let v=0;v<=100;v+=12.5){const major=v%25===0;x.strokeStyle=major?"#ddd2bd":"#f0e9da";x.beginPath();x.moveTo(L,py(v));x.lineTo(W-Rm,py(v));x.stroke();if(major){x.fillStyle="#6a5236";x.fillText(v+"%",L-5,py(v)+4)}}
+  x.textAlign="center";for(let t=0;t<=DATE_MAX;t+=HALF/2){const major=Math.round(t/(HALF/2))%2===0;x.strokeStyle=major?"#ddd2bd":"#f0e9da";x.beginPath();x.moveTo(px(t),Tp);x.lineTo(px(t),H-Bt);x.stroke();if(major){x.fillStyle="#6a5236";x.fillText(Math.round(t),px(t),H-Bt+13)}}
+  x.fillStyle="#6a5236";x.fillText("지난 시간(년)",(L+W-Rm)/2,H-4);
+  x.strokeStyle="#4aa04a";x.lineWidth=2.5;x.beginPath();for(let t=0;t<=DATE_MAX;t+=120){const v=100*Math.pow(.5,t/HALF);t?x.lineTo(px(t),py(v)):x.moveTo(px(t),py(v))}x.stroke();
+  x.setLineDash([6,4]);x.strokeStyle="#e8702a";x.lineWidth=2;x.beginPath();x.moveTo(L,py(pct));x.lineTo(W-Rm,py(pct));x.stroke();x.setLineDash([]);
+  if(guess>0){x.strokeStyle="#3a7ee0";x.beginPath();x.moveTo(px(guess),Tp);x.lineTo(px(guess),H-Bt);x.stroke()}
+}
+function winDating(){
+  Object.assign(DATE,{r:null,guess:0,msg:"",res:null});
+  openWin("🔬 연대 측정기 (방사성 탄소)",b=>{
+    if(DATE.res){const c=el("div","note",`<b>${DATE.res.title}</b><br>${DATE.res.body}<br><b>보상: ${DATE.res.reward}</b>`);const nx=el("button","btn","다른 유물 보기");nx.onclick=()=>{DATE.res=null;refreshWin()};b.append(c,nx);return}
+    const r=DATE.r&&S.relics.indexOf(DATE.r)>=0?DATE.r:null;
+    if(!r){
+      b.append(el("div","note",`살아 있는 생물은 공기 속 <b>방사성 탄소(C-14)</b>를 계속 받아들여요. 죽으면 더 들어오지 않고, 약 <b>${HALF}년</b>마다 절반으로 줄어요(<b>반감기</b>).`));
+      if(!S.relics.length){b.append(el("div","","살펴볼 유물이 없어요. 서쪽 <b>발굴터</b>에서 파 오세요. 발굴 지점은 하루마다 다시 생겨요."));return}
+      for(const it of S.relics){const R_=RELICS[it.k],row=el("div","rec",`<span class="em">${R_.e}</span><div class="info"><b>${R_.n}</b><br><small>${R_.from}</small></div>`),bt=el("button","btn","살펴보기");bt.onclick=()=>{DATE.r=it;DATE.msg="";DATE.guess=0;refreshWin()};row.append(bt);b.append(row)}
+      return;
+    }
+    const R_=RELICS[r.k],back=el("button","btn sm","← 유물 목록");back.onclick=()=>{DATE.r=null;DATE.msg="";refreshWin()};
+    const head=el("div","row",`<span>${R_.e} <b>${R_.n}</b> <small>· ${R_.from}</small></span>`);head.prepend(back);b.append(head);
+    if(!r.ok){
+      b.append(el("div","","이 유물의 연대를 <b>방사성 탄소(C-14)</b>로 잴 수 있을까요?"));
+      const row=el("div","row"),y=el("button","btn","🌿 잴 수 있어요"),n=el("button","btn","🚫 이 방법으로는 못 재요");y.onclick=()=>dateJudge(true);n.onclick=()=>dateJudge(false);row.append(y,n);b.append(row);
+      if(DATE.msg)b.append(el("div","note warn",DATE.msg));return;
+    }
+    b.append(el("div","note",`남아 있는 C-14: <b>${r.pct.toFixed(1)}%</b> (살아 있을 때를 100%로 봐요)<br>주황 점선(남은 비율)과 초록 곡선이 만나는 곳까지 파란 선을 옮기세요.<br><small>반감기 한 번마다 절반 · 계산식 t = ${HALF} × log₂(100 ÷ 남은 %)</small>`));
+    const c=el("canvas");const narrow=innerWidth<700;c.width=narrow?340:560;c.height=narrow?210:196;c.style.maxWidth="100%";c.style.display="block";c.style.margin="0 auto";
+    const sl=el("input");sl.type="range";sl.min=0;sl.max=DATE_MAX;sl.step=5;sl.value=DATE.guess;sl.style.width="100%";sl.setAttribute("aria-label","추정 연대(년)");
+    const val=el("b",""),go=el("button","btn","이 연대로 판정하기");
+    const set=v=>{DATE.guess=clamp(Math.round(v/5)*5,0,DATE_MAX);sl.value=DATE.guess;val.textContent=`추정 연대: ${DATE.guess}년`;go.classList.toggle("dis",!(DATE.guess>0));drawDecay(c,r.pct,DATE.guess)};
+    sl.oninput=()=>set(+sl.value);sl.onkeydown=e=>{if(e.key==="Escape")closeWin()};
+    const row=el("div","row");for(const d of[-100,-5,5,100]){const bt=el("button","btn sm",(d>0?"+":"−")+Math.abs(d));bt.onclick=()=>set(DATE.guess+d);row.append(bt)}
+    go.onclick=dateSubmit;const line=el("div","");line.append(val);b.append(c,sl,line,row,go);set(DATE.guess);
+  },620);
 }
 async function askMine(){
   if(!S.unlock.workshop){msg("낡은 배가 묶여 있다.\n돌턴의 두 번째 퀘스트를 완료하면(공방 해금) 탈 수 있어요.");return}
