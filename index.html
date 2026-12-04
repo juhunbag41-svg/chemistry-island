@@ -2758,9 +2758,16 @@ function enterPlaza(){
     $("hint").textContent=HINT_PLAZA+(BT.enabled?" · B 연습 전투 · Space 구르기 · R 장치 창":"");netConnect();
   });
 }
+// 광장을 벗어나면 전투를 끝낸다. btUpdate 는 광장에서만 돌아서, 그냥 두면 섬에서도 전투 상태가 남아 달리기·걷기가 막힌다.
+// 레이드에 다시 들어오면 btRaidSync 가 전투를 새로 시작한다. netLeave 보다 먼저 불러야 쓰러짐 표시를 서버에서 지울 수 있다.
+function btLeave(){
+  if(BT.raidMode&&BT.down>0&&NET.ok&&NET.be&&NET.raid)NET.be.remove(`${btRaidBase()}/dn/${NET.uid}`);
+  Object.assign(BT,{on:false,raidMode:false,stage:"",down:0,roll:0,shake:0,flash:0});
+  btClasses();
+}
 function exitPlaza(){
   const first=!!(S.flags.intro&&!S.flags.tutDone);   // 튜토리얼을 마치고 처음 내 섬으로 가는 길
-  fadeTo(()=>{if(curWin&&curWin.raid)closeWin();netLeave();if(first){S.flags.tutDone=1;lastOut=START_POS.slice()}scene="out";P.x=lastOut[0];P.y=lastOut[1];P.dir=0;camSnap();$("hint").textContent=HINT_OUT;updatePlazaHud();
+  fadeTo(()=>{if(curWin&&curWin.raid)closeWin();btLeave();netLeave();if(first){S.flags.tutDone=1;lastOut=START_POS.slice()}scene="out";P.x=lastOut[0];P.y=lastOut[1];P.dir=0;camSnap();$("hint").textContent=HINT_OUT;updatePlazaHud();
     if(first){toast("🏝️ 내 연구 섬에 도착했어요!\n서쪽 연구 공간의 돌턴 박사에게 말을 걸어 보세요. (E)",5000);save()}});
 }
 function plazaSupply(){
