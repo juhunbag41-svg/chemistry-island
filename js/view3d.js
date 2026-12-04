@@ -100,6 +100,7 @@ function prop(o,parent=statics){const g=group(o.tx,0,o.ty,parent),w=o.tw,k=o.k;
   else if(k==="notice"){part(g,BOX,"#8a5a34",[1,.7,.5],[2,1,.15]);part(g,BOX,"#fff4d2",[1,.72,.6],[1.75,.78,.05]);for(const x of[.15,1.85])part(g,BOX,"#6a4424",[x,.12,.5],[.12,.3,.12])}
   else if(k==="booth"){part(g,BOX,"#d9b078",[1,.35,.5],[1.9,.7,.8]);for(let i=0;i<4;i++)part(g,BOX,i%2?"#ffffff":"#e8a838",[.25+i*.5,1.5,.5],[.5,.18,1]);for(const x of[.1,1.9])part(g,CYL,"#8a5a34",[x,.75,.9],[.06,1.5,.06]);["#6fd0ea","#e86a8a","#ffd84a"].forEach((c,i)=>part(g,SPH,c,[.45+i*.55,.86,.6],[.14,.16,.14]))}
   else if(k==="strider"){const p=part(g,SPH,"#2a2a34",[1,-.1,.5],[.16,.05,.07]);for(const[x,z]of[[.7,.2],[1.3,.2],[.7,.8],[1.3,.8]])part(g,BOX,"#2a2a34",[x,-.12,z],[.28,.02,.03]);const ring=part(g,new THREE.TorusGeometry(.5,.025,6,24),"#ffffff",[1,-.12,.5],null,false);ring.rotation.x=Math.PI/2}
+  else if(k==="plz"&&o.sub==="boat"){part(g,BOX,"#7a4a24",[1,-.34,.72],[1.45,.34,.62]);for(const z of[.38,1.06])part(g,BOX,"#d9a56a",[1,-.12,z],[1.6,.14,.1]);for(const x of[.22,1.78])part(g,BOX,"#d9a56a",[x,-.12,.72],[.14,.14,.76]);part(g,CYL,"#6a4424",[1,.45,.72],[.06,1.2,.06]);part(g,BOX,"#fff4d2",[1.34,.65,.72],[.6,.6,.05]);part(g,BOX,"#e86a6a",[1.34,.93,.72],[.62,.1,.07])}
   else part(g,BOX,"#c8a878",[w/2,.3,.5],[w*.9,.6,.8]);
 }
 function nodeMesh(n){const g=group(n.tx+.5,0,n.ty+.5),full=group(0,0,0,g),used=group(0,0,0,g);
