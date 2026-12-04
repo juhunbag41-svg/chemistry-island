@@ -184,6 +184,7 @@
   #food i{display:block;width:56px;height:9px;border-radius:6px;background:#e8d9b8;overflow:hidden}
   #food u{display:block;height:100%;background:#6cc070;text-decoration:none}
   #food.low u{background:#e0663f}
+  .inplaza.btmode #food,.inplaza.btraid #food{display:none!important}   /* 전투 중에는 달리지 않고, 위쪽 레이드 안내와 겹치지 않게 감춘다 */
 </style>
 </head>
 <body>
@@ -1798,13 +1799,24 @@ function render3dIsland(){
     {const[sx,sy]=VIEW3D.project(27*16+8,21*16+12,2.1);name(sx,sy,DN,"#c8e8ff")}
     for(const u in NET.remote){const r=NET.remote[u];who(r.x,r.y,r.n)}
     who(P.x,P.y,S.flags.nick||"나");
+    if(BT.on){btMarks3d();btOverlay()}
     for(const u in NET.remote){const r=NET.remote[u];if(r.emo)emo(r.x,r.y,r.emo)}
     if(PLZ.myEmo)emo(P.x,P.y,PLZ.myEmo);
-    if(RD.flash>0&&!REDUCE){const f=RD.flash/.9;ctx.fillStyle=`rgba(${RD.flashSt==="won"?"150,240,160":RD.flashSt==="lost"?"90,90,100":"255,255,255"},${(f*f*.35).toFixed(3)})`;ctx.fillRect(0,0,960,600)}
+    // 위험할 때의 붉은 테두리와 단계 전환 섬광(2D 의 plazaRaidFx 와 같은 조건)
+    if(NET.raid&&NET.ok&&actRaid(NET.raid)&&RD.danger>.55){const a=(RD.danger-.55)/.45*.28*(REDUCE?.6:.5+.5*Math.sin(time*4));for(let i=0;i<4;i++){const b=i*15;ctx.fillStyle=`rgba(255,40,30,${(a*(1-i*.22)).toFixed(3)})`;ctx.fillRect(0,b,960,15);ctx.fillRect(0,585-b,960,15);ctx.fillRect(b,0,15,600);ctx.fillRect(945-b,0,15,600)}}
+    if(RD.flash>0&&!REDUCE){const f=RD.flash/.9,c={p1:"120,210,240",p2:"255,150,70",p3:"180,140,255",won:"150,240,160",lost:"90,90,100"}[RD.flashSt]||"255,255,255";ctx.fillStyle=`rgba(${c},${(f*f*.35).toFixed(3)})`;ctx.fillRect(0,0,960,600)}
   }
-  if(target&&!busy()){const t=target,open=scene==="out"||scene==="plaza",[sx,sy]=VIEW3D.project(t.rx+t.rw/2,t.ry+(open?t.rh/2:t.rh),t.rh>32?3.9:1.9);drawPrompt(sx,sy,t)}
+  if(target&&!busy()&&!(scene==="plaza"&&BT.on&&BT.raidMode&&BT.combat)){const t=target,open=scene==="out"||scene==="plaza",[sx,sy]=VIEW3D.project(t.rx+t.rw/2,t.ry+(open?t.rh/2:t.rh),t.rh>32?3.9:1.9);drawPrompt(sx,sy,t)}
   for(const f of floaters){const[sx,sy]=VIEW3D.project(f.x,f.y+26,2+f.a);ctx.globalAlpha=1-f.a;name(sx,sy,f.t,"#fff7d6");ctx.globalAlpha=1}
   if(fade.a>0){ctx.fillStyle=`rgba(20,16,24,${fade.a})`;ctx.fillRect(0,0,960,600)}
+}
+// 3D 보기의 전투 표시 중 몸에 붙는 것: 몬스터 체력 막대, 쓰러진 팀원의 느낌표와 살리는 게이지
+function btMarks3d(){
+  const bar=(sx,sy,w,p,col)=>{ctx.fillStyle="rgba(0,0,0,.6)";ctx.fillRect(sx-w/2-1,sy-1,w+2,8);ctx.fillStyle=col;ctx.fillRect(sx-w/2,sy,w*clamp(p,0,1),6)};
+  for(const m of BT.mons){const K=BT_KIND[m.k];if(m.k!=="e"&&!(m.hp<K.hp&&K.hp>1))continue;const[sx,sy]=VIEW3D.project(m.x,m.y,m.k==="e"?1.65:1.05);bar(sx,sy,m.k==="e"?56:34,m.hp/K.hp,"#ff6a5a")}
+  const dn=BT.raidMode&&NET.raid&&NET.raid.bt&&NET.raid.bt.dn;
+  for(const u in dn||{}){const o=NET.remote[u];if(u===NET.uid||!o)continue;const[sx,sy]=VIEW3D.project(o.x,o.y,1.2),b=Math.sin(time*6)*3;
+    ctx.textAlign="center";ctx.font=`bold 34px ${FONT}`;ctx.lineWidth=5;ctx.strokeStyle="rgba(40,25,20,.9)";ctx.strokeText("!",sx,sy+b);ctx.fillStyle="#ff5a6a";ctx.fillText("!",sx,sy+b);bar(sx,sy+16,60,(BT.rvT[u]||0)/BT_CFG.reviveT,"#8ee08e")}
 }
 function drawTile(tx,ty,fr){
   const t=OUT.tiles[ti(tx,ty)],x=tx*16-Math.round(cam.x),y=ty*16-Math.round(cam.y),h=tx*7+ty*13;let im;
@@ -2633,12 +2645,15 @@ function btOverlay(){
   if(!BT.on)return;
   const W=960,H=600;
   // 모바일(세로)은 캔버스를 가운데 기준으로 잘라 보여 주므로, 표시를 화면 가장자리가 아니라 내 캐릭터 기준 위치에 그린다.
-  const mobUI=document.documentElement.classList.contains("mob"),cx=mobUI?(P.x-cam.x)*SC:curWin&&curWin.dock?306:W/2,py=(P.y-cam.y)*SC;   // PC 도킹 패널이 떠 있으면 안내를 왼쪽 보이는 영역의 가운데에 둔다
-  const yWave=mobUI?py-158:96,yBan=mobUI?py-94:170,yWin=mobUI?py-58:204,yDn=mobUI?py-30:300,yHeart=mobUI?py+118:516,yInfo=mobUI?py+142:538;
+  // 캐릭터·효과에 붙는 표시의 화면 위치. 3D 보기에서는 카메라로 투영한다(dy·h 는 3D 에서 쓰는 발 위치 보정과 높이).
+  const v3=!!(window.VIEW3D&&VIEW3D.handles(scene)),spot=(x,y,dy=0,h=0)=>v3?VIEW3D.project(x,y+dy,h):[(x-cam.x)*SC,(y-cam.y)*SC],[px,py]=spot(P.x,P.y);
+  const mobUI=document.documentElement.classList.contains("mob"),cx=mobUI?px:curWin&&curWin.dock?306:W/2;   // PC 도킹 패널이 떠 있으면 안내를 왼쪽 보이는 영역의 가운데에 둔다
+  // 3D 보기의 모바일은 캐릭터가 화면 아래쪽에 있어, 캐릭터 기준이 아니라 화면 위·아래의 정해진 높이에 둔다
+  const rel=mobUI&&!v3,yWave=rel?py-158:mobUI?112:96,yBan=rel?py-94:mobUI?176:170,yWin=rel?py-58:mobUI?212:204,yDn=rel?py-30:300,yHeart=rel?py+118:mobUI?548:516,yInfo=rel?py+142:mobUI?574:538;
   if(mobUI&&curWin&&curWin.dock)return;   // 모바일에서 풀이 패널이 떠 있으면 전투 표시는 숨긴다(좁은 화면에서 겹침 방지)
   if(BT.flash>0){const a=BT.flash/.25*.28,gr=ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.85);gr.addColorStop(0,"rgba(255,60,40,0)");gr.addColorStop(1,`rgba(255,60,40,${a.toFixed(2)})`);ctx.fillStyle=gr;ctx.fillRect(0,0,W,H)}
   ctx.textAlign="center";ctx.font=`bold 15px ${FONT}`;ctx.lineJoin="round";
-  for(const f of BT.fx){if(!f.txt)continue;const sx=(f.x-cam.x)*SC,sy=(f.y-cam.y)*SC-f.t*40;ctx.globalAlpha=Math.max(0,1-f.t/.9);ctx.lineWidth=4;ctx.strokeStyle="rgba(40,25,20,.9)";ctx.strokeText(f.txt,sx,sy);ctx.fillStyle=f.col;ctx.fillText(f.txt,sx,sy);ctx.globalAlpha=1}
+  for(const f of BT.fx){if(!f.txt)continue;const[sx,fy]=spot(f.x,f.y,20,1.6),sy=fy-f.t*40;ctx.globalAlpha=Math.max(0,1-f.t/.9);ctx.lineWidth=4;ctx.strokeStyle="rgba(40,25,20,.9)";ctx.strokeText(f.txt,sx,sy);ctx.fillStyle=f.col;ctx.fillText(f.txt,sx,sy);ctx.globalAlpha=1}
   // 단계·웨이브 표시(위 가운데)와 안내 문구
   ctx.font=`bold 17px ${FONT}`;ctx.lineWidth=4;ctx.strokeStyle="rgba(40,25,20,.9)";ctx.fillStyle="#fff7d6";
   let wt;
@@ -2654,7 +2669,7 @@ function btOverlay(){
     ctx.strokeStyle="#ffe7bd";ctx.lineWidth=2;ctx.strokeRect(bx,by,bw,bh);
   }
   // 화면 크기와 무관하게 한눈에 보이는 액션 피드백. 캐릭터 좌표에는 손대지 않는다.
-  const px=(P.x-cam.x)*SC,pyc=(P.y-cam.y)*SC;
+  const pyc=v3?VIEW3D.project(P.x,P.y,.7)[1]+42:py;
   if(BT.roll>0){
     const q=clamp(BT.roll/BT_CFG.rollT,0,1),ang=Math.atan2(BT.rdy,BT.rdx);
     ctx.save();ctx.translate(px,pyc-42);ctx.rotate(ang);ctx.globalAlpha=.35+.55*q;
@@ -2663,7 +2678,7 @@ function btOverlay(){
     ctx.globalAlpha=1;ctx.restore();
   }
   if(BT.attackT>0){
-    const q=clamp(BT.attackT/BT_CFG.attackAnimT,0,1),d=BT.attackDir,dx=d===1?-1:d===2?1:0,dy=d===0?-1:d===3?1:0,ang=Math.atan2(dy,dx);
+    const q=clamp(BT.attackT/BT_CFG.attackAnimT,0,1),d=BT.attackDir,dx=d===1?-1:d===2?1:0,dy=(d===0?-1:d===3?1:0)*(v3?-1:1),ang=Math.atan2(dy,dx);   // 3D 에서는 공격 호가 바라보는 쪽에 보이게 위아래를 바로잡는다
     ctx.save();ctx.translate(px+dx*31,pyc-48+dy*18);ctx.rotate(ang);ctx.globalAlpha=.25+.75*q;
     ctx.lineCap="round";ctx.lineWidth=12;ctx.strokeStyle="#fff1a8";ctx.beginPath();ctx.arc(0,0,34,-1.15,1.15);ctx.stroke();
     ctx.lineWidth=5;ctx.strokeStyle="#53d8ff";ctx.beginPath();ctx.arc(0,0,34,-1.05,1.05);ctx.stroke();

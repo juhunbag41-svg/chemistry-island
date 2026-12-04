@@ -3,6 +3,7 @@
 // 좌표: 2D (px, py) → 3D (x = px/16, z = py/16). 걷는 땅의 높이는 0(2D 지도와 충돌이 같도록 평평하게 둔다).
 import * as THREE from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
+import {makeBattle3} from "./battle3d.js";
 
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(960,600,false);
@@ -198,12 +199,17 @@ function drawRoom(dt){
   inSun.position.set(look.x+5,13,look.z+8);inSun.target.position.copy(look);
   renderer.render(inScene,camera);
 }
-// ---------- 광장(3단계): 평소 광장·대기실·결과 화면은 3D. 레이드 진행 중과 연습 전투는 기존 2D 로 그린다(전투 3D 는 다음 단계). ----------
+// ---------- 광장(3단계): 평소 광장·대기실·결과 화면. 레이드·연습 전투(4단계)의 몬스터와 공격 패턴은 battle3d.js 가 그린다. ----------
 const plzScene=new THREE.Scene();plzScene.background=new THREE.Color("#a9dcff");plzScene.fog=new THREE.Fog("#bfe6ff",30,58);
 const plzHemi=new THREE.HemisphereLight("#ffffff","#8fbf6a",1.5),plzSun=new THREE.DirectionalLight("#fff2d6",2.1);
 plzSun.castShadow=true;plzSun.shadow.mapSize.set(1536,1536);Object.assign(plzSun.shadow.camera,{left:-17,right:17,top:17,bottom:-17,near:1,far:60});plzSun.shadow.bias=-.0004;plzSun.shadow.normalBias=.03;
 plzScene.add(plzHemi,plzSun,plzSun.target);
-let plaza=null;
+let plaza=null,battle=null;
+// 전투 동작: 쓰러지면 눕고, 구르면 한 바퀴 돌고, 공격하면 팔을 뻗는다(roll 은 0~1, 구르지 않으면 음수)
+function pose(c,down,roll=-1,attack=0){const b=c.body;b.rotation.x=0;b.position.z=0;
+  if(down){b.rotation.x=-Math.PI/2;b.position.y=.32;b.position.z=.7;c.legs.forEach(l=>l.rotation.x=0)}
+  else if(roll>=0){const a=roll*Math.PI*2,h=.72;b.rotation.x=a;b.position.y=h-h*Math.cos(a)*.75;b.position.z=-h*Math.sin(a)}
+  else if(attack>0){c.arms[0].rotation.x=-1.5;c.arms[1].rotation.x=-1.5}}
 function buildPlaza3(){
   const ground=new THREE.Group(),still=new THREE.Group(),flagList=[],ls={tree:[],apple:[],rock:[],bush:[],tuft:[],fl:[[],[],[],[]]};
   const at=(x,y)=>x<0||y<0||x>=PW||y>=PH?T.WATER:PLZ.tiles[y*PW+x];
@@ -257,10 +263,11 @@ function syncPeers(dt){
   for(const uid in NET.remote){const r=NET.remote[uid],s=((r.s|0)%5+5)%5;let p=peers.get(uid);
     if(!p){p={s:r.s,c:person3({top:SHIRTS[s],bottom:"#3d5a80",skin:"#ffd9b8",hair:HAIRS[s%4]})};plzScene.add(p.c.g);p.c.g.position.set(r.x/16,0,r.y/16);peers.set(uid,p)}
     animate(p.c,r.x,r.y,(r.d|0)&3,Math.hypot(r.tx-r.x,r.ty-r.y)>.6,dt,T3+(i++));
+    const dn=BT.on&&BT.raidMode&&NET.raid&&NET.raid.bt&&NET.raid.bt.dn;pose(p.c,!!dn&&typeof dn[uid]==="number");
   }
 }
 function drawPlaza(dt){
-  if(!plaza)plaza=buildPlaza3();
+  if(!plaza){plaza=buildPlaza3();battle=makeBattle3(plzScene,{M,part,eyes,BOX,SPH,BALL,CONE,CYL})}
   const g=plaza,r=NET.raid,st=r?r.st:"",won=st==="won",lost=st==="lost",lobby=st==="lobby";
   if(hero.g.parent!==plzScene)plzScene.add(hero.g);
   syncPeers(dt);animate(g.doc,27*16+8,21*16+12,0,false,dt,T3+3);
@@ -273,11 +280,14 @@ function drawPlaza(dt){
   g.steamMat.color.set(won?"#a8ffb8":lobby?"#ffe08a":"#ffffff");
   g.steam.forEach((s,i)=>{const p=(T3*(lobby?.9:.45)+i/10)%1,sz=.12+p*.34;s.visible=!lost;s.position.set(((i*37)%17-8)*.1+Math.sin(T3*2+i)*.14,2.9+p*2.3,((i*23)%11-5)*.1);s.scale.setScalar(sz*(1-p*p))});
   g.boat.position.y=-.38+Math.sin(T3*1.6)*.05;g.flags.forEach((f,i)=>f.rotation.y=Math.sin(T3*3+i)*.35);
+  battle.update(g,st,T3);
   light(plzScene,plzHemi,plzSun);follow(dt,plzSun);
   renderer.render(plzScene,camera);
 }
-const handles=s=>s==="out"||(s==="plaza"&&PLZ.built&&!BT.on&&!actRaid(NET.raid))||!!(CUR&&CUR.id===s);
-const rotates=s=>(s==="out"||s==="plaza")&&handles(s);
+const handles=s=>s==="out"||(s==="plaza"&&PLZ.built)||!!(CUR&&CUR.id===s);
+// 전투 중(연습·레이드 참가)에는 시점이 북쪽(2D 와 같은 방향)으로 고정된다: 분사 띠의 방향과 구르기 키가 화면과 맞아야 한다
+const fighting=()=>scene==="plaza"&&BT.on;
+const rotates=s=>(s==="out"||s==="plaza")&&handles(s)&&!(s==="plaza"&&BT.on);
 
 // ---------- 시점 ----------
 // 섬에서는 카메라가 걷는 방향 뒤를 따라 돈다. 방향키는 화면 기준이고, 키 조합이 바뀌는 순간에만 새 방향을 정하므로 누르고 있으면 곧게 간다.
@@ -302,6 +312,7 @@ campill.style.cssText="right:10px;bottom:10px;font-family:inherit;cursor:pointer
 document.getElementById("game").appendChild(campill);
 const camLabel=()=>{campill.textContent=view.lock?"🔒 시점 고정 (V)":"🎥 시점 따라가기 (V)"};camLabel();
 function toggleLock(){
+  if(fighting()){toast("⚔ 전투 중에는 시점이 고정돼요.",1800);return}
   view.lock=!view.lock;view.goal=view.yaw;view.sig=null;view.fresh=true;camLabel();
   try{localStorage.setItem("chemisle_camlock",view.lock?"1":"0")}catch(e){}
   toast(view.lock?"🔒 시점을 고정했어요. 방향키는 지금 화면 기준으로 움직여요.":"🎥 시점이 걷는 방향을 따라가요.",2600);
@@ -309,16 +320,21 @@ function toggleLock(){
 campill.onclick=()=>{toggleLock();campill.blur()};
 
 // ---------- 카메라·그리기 ----------
-let zoom=1,last=performance.now(),T3=0,lastScene="";
+let zoom=1,last=performance.now(),T3=0,lastScene="",war=0;   // war: 전투 시점으로 옮겨 간 정도(0~1)
 addEventListener("wheel",e=>{if(handles(scene)&&!curWin)zoom=Math.min(1.5,Math.max(.65,zoom+Math.sign(e.deltaY)*.08))},{passive:true});
 const look=new THREE.Vector3(),v=new THREE.Vector3();let snap=true;
 // 시간대 색: 2D 의 dayTint 를 빛의 색과 세기에 반영
 function light(sc,h,s){const c=dayTint(),k=[c[0]/255,c[1]/255,c[2]/255];h.color.setRGB(k[0],k[1],k[2]);s.color.setRGB(k[0],k[1]*.95,k[2]*.84);
   const dim=(k[0]+k[1]+k[2])/3;h.intensity=.55+dim*.95;s.intensity=Math.max(.35,(dim-.35)*3.2);sc.background.setRGB(.38*k[0],.72*k[1],k[2]);sc.fog.color.copy(sc.background)}
 function follow(dt,s){
-  const turnBy=Math.atan2(Math.sin(view.goal-view.yaw),Math.cos(view.goal-view.yaw));view.yaw+=turnBy*Math.min(1,dt*4);
-  const sn=Math.sin(view.yaw),cs=Math.cos(view.yaw),target=v.set(P.x/16-sn*.6,.7,P.y/16-cs*.6);if(snap||look.distanceTo(target)>8){look.copy(target);snap=false}else look.lerp(target,Math.min(1,dt*7));
-  camera.position.set(look.x+sn*12.4*zoom,look.y+9.6*zoom,look.z+cs*12.4*zoom);camera.lookAt(look);camera.updateMatrixWorld();
+  const fight=fighting(),goal=fight?0:view.goal,turnBy=Math.atan2(Math.sin(goal-view.yaw),Math.cos(goal-view.yaw));view.yaw+=turnBy*Math.min(1,dt*(fight?6:4));
+  war=snap?+fight:war+((+fight)-war)*Math.min(1,dt*4);
+  // 전투 시점: 더 위에서 내려다보고, 골렘 쪽으로 화면을 조금 당겨 날아오는 공격이 보이게 한다
+  const gx=clamp((BT_GOLEM[0]-P.x)/16*.25,-2.5,2.5)*war,gz=clamp((BT_GOLEM[1]-P.y)/16*.45,-3.4,2.2)*war,back=12.4-.2*war,up=9.6+3.8*war;
+  const sn=Math.sin(view.yaw),cs=Math.cos(view.yaw),target=v.set(P.x/16-sn*.6+gx,.7,P.y/16-cs*.6+gz);if(snap||look.distanceTo(target)>8){look.copy(target);snap=false}else look.lerp(target,Math.min(1,dt*7));
+  camera.position.set(look.x+sn*back*zoom,look.y+up*zoom,look.z+cs*back*zoom);camera.lookAt(look);
+  if(fight&&BT.shake>0&&!REDUCE){const k=Math.min(1.3,BT.shake/.18)*.12;camera.position.x+=(Math.random()-.5)*k*2;camera.position.y+=(Math.random()-.5)*k*2}   // 피격·큰 공격에 짧게 흔들린다
+  camera.updateMatrixWorld();
   s.position.set(look.x+9,18,look.z+7);s.target.position.copy(look);
 }
 function draw(){
@@ -326,8 +342,12 @@ function draw(){
   const open=scene==="out"||scene==="plaza";
   if(scene!==lastScene){lastScene=scene;if(!view.lock)view.yaw=view.goal=0;view.sig=null;view.fresh=true;view.faceDir=-1;snap=true}   // 장소가 바뀌면 기본 방향에서 시작
   hero.shirt.color.set(SHIRTS[S.shirt%SHIRTS.length]);
-  campill.style.display=open?"":"none";
-  animate(hero,P.x,P.y,P.dir,P.moving&&!busy(),dt,T3,open&&view.faceDir===P.dir?view.face:null);
+  const fight=fighting();if(fight){view.sig=null;view.fresh=true;view.faceDir=-1;if(!view.lock)view.goal=0}
+  campill.style.display=open&&!fight?"":"none";
+  const roll=fight&&BT.roll>0?1-BT.roll/BT_CFG.rollT:-1;
+  animate(hero,P.x,P.y,P.dir,P.moving&&!busy(),dt,T3,roll>=0?Math.atan2(BT.rdx,BT.rdy):open&&view.faceDir===P.dir?view.face:null);
+  pose(hero,fight&&BT.down>0,roll,fight&&BT.raidMode?BT.attackT:0);
+  hero.g.visible=!(fight&&BT.hp>0&&BT.invul>0&&BT.roll<=0&&Math.floor(time*14)%2);   // 피격 직후 깜빡임
   if(scene==="plaza"){drawPlaza(dt);return}
   if(scene!=="out"){view.sig=null;view.fresh=true;view.faceDir=-1;drawRoom(dt);return}   // 실내는 정면 고정
   if(hero.g.parent!==scene3)scene3.add(hero.g);
@@ -346,4 +366,4 @@ function project(wx,wy,h=0){pv.set(wx/16,h,wy/16).applyMatrix4(camera.matrixWorl
 function show(on){const d=on?"block":"none";if(!on)campill.style.display="none";if(el.style.display!==d){el.style.display=d;if(on)snap=true}
   if(on){const s=cv.style;el.style.width=s.width||"960px";el.style.height=s.height||"600px";el.style.transform=s.transform||""}}
 window.VIEW3D={draw,project,show,handles,rotates,steer,release,toggleLock,view,renderer,camera};
-toast("🏝️ 3D 보기(시험 단계): 본섬·실내·광장이 3D예요. 레이드 전투 중에는 2D로 바뀌어요. 휠로 확대·축소, V 시점 고정.",4500);
+toast("🏝️ 3D 보기(시험 단계): 본섬·실내·광장·레이드 전투가 3D예요. 휠로 확대·축소, V 시점 고정.",4500);
