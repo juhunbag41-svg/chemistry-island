@@ -28,9 +28,10 @@ export function makeBattle3(plzScene,{M,part,eyes,BOX,SPH,BALL,CONE,CYL}){
     else{part(b,SPH,"#ce8050",[0,.55,0],[.66,.56,.62]);for(const x of[-.52,.52])part(b,SPH,"#a64e37",[x,.46,.12],[.24,.24,.24]);eyes(b,.62,.58,.2);part(b,BOX,"#593124",[0,.36,.6],[.34,.08,.06],false);
       for(const x of[-.4,.4]){const h=part(b,CONE,"#fff0c2",[x,1.05,0],[.14,.42,.14]);h.rotation.z=-x*1.1}
       part(b,CYL,"#ffd85c",[0,1.14,0],[.24,.12,.24]);for(let i=0;i<5;i++){const a=i/5*6.283;part(b,CONE,glow("#ffd85c","#7a5a10"),[Math.cos(a)*.2,1.29,Math.sin(a)*.2],[.06,.18,.06],false)}}
-    m.skin=b.children.filter(c=>c.isMesh).map(c=>[c,c.material]);return m});
+    m.skin=b.children.filter(c=>c.isMesh).map(c=>[c,c.material]);
+    const r=o.k==="e"?.82:o.k==="w"?.4:.55;m.ice=mesh(m.g,BOX,flat(m,"#aee2ff",.45),4);m.ice.scale.set(r*1.6,r*1.7,r*1.6);m.ice.position.y=r*.85;m.ice.rotation.y=o.ph;return m});
   const monUp=(m,o)=>{m.g.position.set(o.x/16,0,o.y/16);m.body.rotation.y=Math.atan2(P.x-o.x,P.y-o.y);
-    m.body.position.y=Math.abs(Math.sin(BT.t*(o.k==="w"?9:6)+o.ph))*(o.k==="e"?.08:.14);
+    const frz=BT.raidMode&&BT.iceOn;m.ice.visible=frz;m.body.position.y=frz?0:Math.abs(Math.sin(BT.t*(o.k==="w"?9:6)+o.ph))*(o.k==="e"?.08:.14);
     const hit=o.hit>0;if(m.wasHit!==hit){m.wasHit=hit;for(const[c,mt]of m.skin)c.material=hit?white:mt}};
 
   // ----- 골렘 장판·1단계 응축 폭발 -----
@@ -117,15 +118,22 @@ export function makeBattle3(plzScene,{M,part,eyes,BOX,SPH,BALL,CONE,CYL}){
   const spoutM=new THREE.MeshLambertMaterial({color:"#d2f6ff",transparent:true,opacity:.8,emissive:"#4a7a8a"});
   for(let i=0;i<5;i++)part(spout,BALL,spoutM,[0,0,0],[.3,.3,.3],false);
 
+  // 얼음 폭탄으로 멈춘 솥: 둘레의 얼음 결정
+  const crystals=new THREE.Group();crystals.position.set(24,0,13);plzScene.add(crystals);
+  const iceM=new THREE.MeshLambertMaterial({color:"#c4ecff",emissive:"#3f7ea8",transparent:true,opacity:.86});
+  for(let i=0;i<16;i++){const a=i/16*6.283,h=.5+(i*7%5)*.17,x=part(crystals,CONE,iceM,[Math.cos(a)*2.35,h/2,Math.sin(a)*1.8],[.22,h,.22],false);x.rotation.z=-Math.cos(a)*.35;x.rotation.x=Math.sin(a)*.35}
+
   // g: 광장의 골렘 모형. view3d 의 기본 동작 위에 전투·위험도 연출을 덧씌운다.
   function update(g,st,t){
-    const on=BT.on,act=st==="p1"||st==="p2"||st==="p3",d=act?RD.danger:0,rs=REDUCE?.3:1;
+    const on=BT.on,act=st==="p1"||st==="p2"||st==="p3",d=act?RD.danger:0,frozen=act&&NET.ok&&iceLeft()>0,rs=frozen?0:REDUCE?.3:1;
+    crystals.visible=frozen;
+    if(frozen){for(const s of g.steam)s.visible=false;for(const f of g.fire)f.visible=false}
     const none=[];
     mons(on?BT.mons:none,monUp);haz(on?BT.haz:none,hazUp);bands(on?BT.bands:none,bandUp);shots(on?BT.shots:none,shotUp);
     bolts(on?BT.bolts:none,boltUp);drops(on?BT.drops:none,dropUp);bits(on?BT.fx.filter(f=>f.pop||f.dust):none,bitUp);
     tell.visible=on&&!!BT.pcol&&BT.stage==="p3";
     if(tell.visible){const p=Math.floor(BT.t*10)%2;tell.position.set(BT_GOLEM[0]/16,.12,(BT_GOLEM[1]+10)/16);tell.scale.set(2.55+p*.12,2.5,1.85+p*.1);tell.material.color.set(BT.pcol)}
-    const raidAtk=on&&BT.raidMode&&BT.stage===st&&BT.cur&&!BT.rec,pulse=raidAtk?(REDUCE?.5:.5+.5*Math.sin(t*25)):0;
+    const raidAtk=!frozen&&on&&BT.raidMode&&BT.stage===st&&BT.cur&&!BT.rec,pulse=raidAtk?(REDUCE?.5:.5+.5*Math.sin(t*25)):0;
     const hot=on&&!BT.raidMode&&(BT.haz.length>0||BT.wState==="fight"&&BT.wave>=2)&&!BT.win;
     g.pot.position.x=act?Math.sin(t*28)*(.5+2.4*d)*rs/16+(raidAtk?Math.sin(t*48)*2.5*rs/16:0):0;
     g.lid.rotation.z=0;if(raidAtk)g.lid.position.y=2.12+(2+3*pulse)/16;
@@ -134,14 +142,16 @@ export function makeBattle3(plzScene,{M,part,eyes,BOX,SPH,BALL,CONE,CYL}){
       if(raidAtk&&Math.floor(t*(REDUCE?2:8))%2)eye="#fff2a6";else if(d>.7&&Math.floor(t*(REDUCE?1:4))%2)eye="#ff4a3a"}
     if(hot&&Math.floor(t*(REDUCE?1:4))%2)eye="#ff4a3a";
     if(on&&BT.pcol)eye=BT.pcol;
+    if(frozen)eye="#d8f4ff";
     if(eye)g.eyeMat.color.set(eye);
     if(raidAtk)g.arms.forEach((a,i)=>a.rotation.z=(i?1:-1)*(.55+.35*pulse));
     let rgb=null;
     if(act){let[r,gr,b]=steamRGB(d);const dv=st==="p2"&&NET.raid&&NET.ok?p2Devices(NET.raid):null;
       if(dv&&dv.pumps){r=Math.round(r*.55+140*.45);gr=Math.round(gr*.55+215*.45);b=Math.round(b*.55+255*.45)}
+      if(frozen){r=190;gr=232;b=255}
       rgb=`rgb(${r},${gr},${b})`;g.steamMat.color.set(rgb);g.fire.forEach((f,i)=>f.scale.y=.45+d*.45+Math.sin(t*11+i*2)*.1)}
     aura.visible=act||st==="lobby"||st==="won";if(aura.visible){auraM.color.set(rgb||(st==="won"?"#a8ffb8":"#f0f8ff"));auraM.opacity=act?.05+.22*d:.05}
-    danger.visible=act&&d>.45;if(danger.visible){dangerM.opacity=.25+.45*(d-.45)/.55;danger.rotation.y=REDUCE?0:t*.35;const s=1+(REDUCE?0:Math.sin(t*3)*.03);danger.scale.set(s,1,s)}
+    danger.visible=act&&d>.45&&!frozen;if(danger.visible){dangerM.opacity=.25+.45*(d-.45)/.55;danger.rotation.y=REDUCE?0:t*.35;const s=1+(REDUCE?0:Math.sin(t*3)*.03);danger.scale.set(s,1,s)}
     // 솥의 발사 동작: 증기는 솥에서 솟고, 뚜껑은 튀어 오른다
     spout.visible=false;
     if(on&&BT.raidMode&&BT.bossAnimT>0){const p=clamp(BT.bossAnimT/(BT.bossAnimKind==="lid"?.72:.48),0,1);

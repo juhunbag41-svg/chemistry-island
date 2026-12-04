@@ -159,6 +159,13 @@
   #bRoll,#bDev{display:none;width:60px;height:60px;border-radius:50%;background:rgba(255,226,170,.92);border:3px solid #b8832a;color:#6a3a10;font-size:20px;line-height:34px;text-align:center}
   #bRoll small,#bDev small{display:block;font-size:11px;line-height:12px;margin-top:-2px}
   .btmode #bRoll,.btraid #bDev{display:block}
+  /* 레이드 아이템 버튼: 구르기 버튼 왼쪽에 나란히 */
+  #bFood,#bBomb{display:none;width:60px;height:60px;border-radius:50%;background:rgba(222,244,255,.92);border:3px solid #5b8fb0;color:#23495e;font-size:20px;line-height:34px;text-align:center;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 14px + var(--act) + 14px + 60px + 12px)}
+  #bFood small,#bBomb small{display:block;font-size:11px;line-height:12px;margin-top:-2px}
+  #bFood{right:calc(max(16px,env(safe-area-inset-right)) + var(--act) + 22px)}
+  #bBomb{right:calc(max(16px,env(safe-area-inset-right)) + var(--act) + 94px)}
+  .btraid #bFood,.btraid #bBomb{display:block}
+  .landscape.ui-busy #bFood,.landscape.ui-busy #bBomb{opacity:0;pointer-events:none}
   /* 달리기 켜기/끄기: 레이드 전투 중에는 같은 자리에 장치 버튼이 오므로 숨긴다 */
   #bRun{width:60px;height:60px;border-radius:50%;background:rgba(255,251,234,.9);border:3px solid #9b6b43;color:#4a3326;font-size:22px;line-height:34px;text-align:center;right:calc(max(16px,env(safe-area-inset-right)) + var(--act) + 22px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 14px + 60px + 12px)}
   #bRun small{display:block;font-size:11px;line-height:12px;margin-top:-2px}
@@ -225,6 +232,8 @@
     <div id="bBag" class="ctl">🎒<small>가방</small></div>
     <div id="bRoll" class="ctl">💨<small>구르기</small></div>
     <div id="bDev" class="ctl">🍲<small>장치</small></div>
+    <div id="bFood" class="ctl">🍱<small>회복</small></div>
+    <div id="bBomb" class="ctl">💣<small>얼음</small></div>
     <div id="bRun" class="ctl">👟<small>달리기</small></div>
     <div id="bMenu" class="ctl">☰<small>메뉴</small></div>
   </div>
@@ -279,7 +288,8 @@ const ITEMS={
  cap_he:{n:"헬륨 캡슐",e:"🟡",p:16,d:"헬륨(He) 1 mol이 든 기체 캡슐."},
  pot:{n:"꽃 화분",e:"🪴",p:25,deco:1,d:"섬에 놓을 수 있는 꾸미기 아이템."},
  bench:{n:"나무 벤치",e:"🪑",p:20,deco:1,d:"섬에 놓을 수 있는 꾸미기 아이템."},
- saltlamp:{n:"소금 램프",e:"🏮",p:45,deco:1,d:"소금 결정으로 만든 따뜻한 램프. 꾸미기 아이템."}
+ saltlamp:{n:"소금 램프",e:"🏮",p:45,deco:1,d:"소금 결정으로 만든 따뜻한 램프. 꾸미기 아이템."},
+ icebomb:{n:"얼음 폭탄",e:"💣",p:20,d:"얼음을 병에 눌러 담은 폭탄. 얼음이 녹으며 열을 빼앗는다. 레이드에서 솥 정령에게 던지면(G) 정령과 제한 시간이 10초 멈춘다(시간 정지는 게임 속 설정)."}
 };
 for(const s of["sugar","salt"])for(let n=1;n<=4;n++)ITEMS[`sol_${s}_${n}`]={n:`${s==="sugar"?"설탕":"소금"} 용액 (${n}스푼)`,e:s==="sugar"?"🍯":"🥣",p:(s==="sugar"?14:12)+n*8,d:`물 100 g에 ${s==="sugar"?"설탕":"소금"} ${n}스푼(${n/10} mol)을 녹인 용액.`};
 const RECIPES=[
@@ -288,7 +298,8 @@ const RECIPES=[
  {id:"syringe",out:"syringe",need:{bottle:1,stick:2},d:"유리병과 나뭇가지로 주사기 모형을 만든다."},
  {id:"pot",out:"pot",need:{stick:2,flower:2},d:"꽃으로 화분을 꾸민다."},
  {id:"bench",out:"bench",need:{stick:4},d:"나뭇가지를 엮어 벤치를 만든다."},
- {id:"saltlamp",out:"saltlamp",need:{bottle:1,salt:3},d:"소금 결정을 유리병에 담아 램프를 만든다."}
+ {id:"saltlamp",out:"saltlamp",need:{bottle:1,salt:3},d:"소금 결정을 유리병에 담아 램프를 만든다."},
+ {id:"icebomb",out:"icebomb",need:{ice:3,bottle:1},always:1,d:"얼음 연못의 얼음을 병에 눌러 담는다. 레이드에서 솥 정령을 잠시 식혀 멈춘다."}
 ];
 const CONCEPTS={
  solute:{t:"용액·용매·용질",x:"용액 = 용매 + 용질. 물에 설탕을 녹이면 물이 용매, 설탕이 용질, 섞인 것이 용액이다."},
@@ -908,6 +919,8 @@ const keys={};
 const RUN={walk:66,run:110,cost:3,min:20};
 let runOn=false,runWarned=false;
 const FOOD={sugar:8,ration:30,hotration:70,sol_sugar_1:12,sol_sugar_2:16,sol_sugar_3:20,sol_sugar_4:24};
+// 레이드 전투에서 먹으면 하트도 회복하는 음식(F). 레이드 한 번에 HEAL_MAX 번, HEAL_CD 간격으로만 쓸 수 있다.
+const FOOD_HEAL={sol_sugar_1:1,sol_sugar_2:1,sol_sugar_3:1,sol_sugar_4:1,hotration:2},HEAL_MAX=3,HEAL_CD=8000;
 function eatFood(id){
   if(!FOOD[id]||!have(id)||S.food>=100)return false;
   take(id,1);S.food=Math.min(100,S.food+FOOD[id]);toast(`${ITEMS[id].e} ${ITEMS[id].n}을(를) 먹었어요. 배부름 ${Math.ceil(S.food)}`);updateHud();return true;
@@ -1225,7 +1238,7 @@ function winInv(){
     ids.forEach(id=>{const it=ITEMS[id],c=el("div","cell"+(invSel===id?" sel":""),`<div class="em">${it.e}</div><div class="nm">${it.n}</div><b>×${S.inv[id]}</b>`);c.onclick=()=>{invSel=id;refreshWin()};grid.append(c)});
     b.append(grid);
     if(invSel&&S.inv[invSel]){
-      const it=ITEMS[invSel],box=el("div","note",`<b>${it.e} ${it.n}</b> ×${S.inv[invSel]}<br>${it.d}<br>판매가 ${it.p} 코인${FOOD[invSel]?`<br>먹으면 배부름 +${FOOD[invSel]} (지금 ${Math.ceil(S.food)}/100)`:""}`);
+      const it=ITEMS[invSel],box=el("div","note",`<b>${it.e} ${it.n}</b> ×${S.inv[invSel]}<br>${it.d}<br>판매가 ${it.p} 코인${FOOD[invSel]?`<br>먹으면 배부름 +${FOOD[invSel]} (지금 ${Math.ceil(S.food)}/100)`:""}${FOOD_HEAL[invSel]?`<br>⚔ 레이드 전투에서 F 로 먹으면 하트 +${FOOD_HEAL[invSel]}`:""}`);
       if(FOOD[invSel]){const id=invSel,bt=el("button","btn"+(S.food>=100?" dis":""),"먹기");bt.onclick=()=>{if(eatFood(id))refreshWin()};box.append(el("br"),bt)}
       if(it.deco){const bt=el("button","btn","섬에 내려놓기");bt.onclick=()=>{if(placeDeco(invSel)){closeWin()}};box.append(el("br"),bt)}
       b.append(box);
@@ -1236,7 +1249,7 @@ function winInv(){
 function winCraft(){
   openWin("🔨 제작대",b=>{
     b.append(el("div","note","재료를 조합해 새 물건을 만들어요. 제작법은 돌턴의 퀘스트를 완료하며 늘어나요."));
-    const list=RECIPES.filter(r=>S.rec[r.id]);
+    const list=RECIPES.filter(r=>r.always||S.rec[r.id]);
     if(!list.length)b.append(el("div","empty","아직 아는 제작법이 없어요. 돌턴의 퀘스트를 진행해 보세요!"));
     for(const r of list){
       const it=ITEMS[r.out],can=Object.keys(r.need).every(k=>have(k)>=r.need[k]);
@@ -1904,14 +1917,17 @@ function makeLocalBackend(){
     const run=async()=>{
       const ps=keys(p),rt=txRoot(p),rootParts=rt?rt.parts:ps,rootPath=rootParts.join("/"),rel=rt?rt.rel:[],cacheKey="chemisle_txn_"+rootPath;
       let root=clone(getAt(rootPath)),seq=rt?getAt(rt.seqPath):null;
-      try{const c=JSON.parse(localStorage.getItem(cacheKey)||"null");if(c&&c.seq===seq&&c.data)root=clone(c.data)}catch(e){}
+      // 공유 캐시는 트랜잭션으로만 바뀌는 경로(p3·boss)에만 쓴다. 레이드 전체처럼 일반 쓰기도 받는 경로에서 쓰면 낡은 상태로 덮어쓴다.
+      if(rt)try{const c=JSON.parse(localStorage.getItem(cacheKey)||"null");if(c&&c.seq===seq&&c.data)root=clone(c.data)}catch(e){}
       let cur=root;for(const k of rel)cur=cur&&cur[k];
       const next=fn(clone(cur));if(next===undefined)return{committed:false,snapshot:cur};
       const nextRoot=clone(root)||{};if(!rel.length)root=clone(next);else{let n=nextRoot;for(let j=0;j<rel.length-1;j++){if(!n[rel[j]]||typeof n[rel[j]]!=="object")n[rel[j]]={};n=n[rel[j]]}n[rel[rel.length-1]]=clone(next);root=nextRoot}
-      await setRaw(p,next);try{localStorage.setItem(cacheKey,JSON.stringify({seq,data:root}))}catch(e){}
+      await setRaw(p,next);if(rt)try{localStorage.setItem(cacheKey,JSON.stringify({seq,data:root}))}catch(e){}
       return{committed:true,snapshot:clone(next)};
     };
-    return withTxLock(p,run);
+    if(txRoot(p)||!(navigator.locks&&navigator.locks.request))return withTxLock(p,run);
+    // 그 밖의 경로: 잠금을 잡고 다른 탭의 직전 변경이 도착할 시간을 잠깐 둔 뒤 지금 상태를 읽는다
+    return navigator.locks.request("chemisle:"+norm(p),async()=>{await new Promise(res=>setTimeout(res,50));return run()});
   };
   return{kind:"local",uid:id,auth:id,now:()=>Date.now(),
     set,transaction,update:async(p,o)=>{await Promise.all(Object.keys(o).map(k=>set(p+"/"+k,o[k])))},
@@ -2206,7 +2222,7 @@ function btSpawnPos(i){   // i 번째 몬스터의 출현 위치(시드 고정).
 const btSay=(t,s=2.4)=>{BT.banner=t;BT.bannerT=s};
 function btReset(raid){
   Object.assign(BT,{on:true,raidMode:!!raid,t:0,mons:[],bolts:[],fx:[],shots:[],haz:[],drops:[],kills:0,gi:0,hp:BT.maxHp,invul:0,roll:0,rollCd:0,atkCd:0,down:0,shake:0,flash:0,
-   wave:0,wState:"break",wT:1.5,q:[],qi:0,spT:0,hzT:0,hzI:0,vlT:0,sol:0,gas:0,banner:"",bannerT:0,win:false,bossHits:0,stage:"",nj:0,nh:0,nv:0,capSol:0,capGas:0,dnAt:0,rvT:{},winOpen:false,np:0,sched:[],bands:[],cur:null,rec:false,pcol:null,nextIn:0,combat:false,pendingGas:[],gasFlushBusy:false,gasWritten:null,attackT:0,attackDir:0,bossAnimT:0,bossAnimKind:""});
+   wave:0,wState:"break",wT:1.5,q:[],qi:0,spT:0,hzT:0,hzI:0,vlT:0,sol:0,gas:0,banner:"",bannerT:0,win:false,bossHits:0,stage:"",nj:0,nh:0,nv:0,capSol:0,capGas:0,dnAt:0,rvT:{},winOpen:false,np:0,sched:[],bands:[],cur:null,rec:false,pcol:null,nextIn:0,combat:false,pendingGas:[],gasFlushBusy:false,gasWritten:null,attackT:0,attackDir:0,bossAnimT:0,bossAnimKind:"",iceOn:false,iceBusy:false});
 }
 function btToggle(){
   if(!BT.enabled||scene!=="plaza"||busy())return;
@@ -2265,6 +2281,80 @@ function btFlushPendingGas(r){
   const batch=BT.pendingGas.slice();
   BT.gasFlushBusy=true;
   Promise.resolve(NET.be.transaction(`${raidPath()}/p3/sup/${NET.uid}`,cur=>{const s=cur||BT.gasWritten||(r.p3&&r.p3.sup&&r.p3.sup[NET.uid])||{n2:0,o2:0,he:0},nx={n2:s.n2|0,o2:s.o2|0,he:s.he|0};for(const g of batch)nx[g]++;return nx})).then(result=>{if(result.committed){BT.gasWritten=result.snapshot;BT.pendingGas.splice(0,batch.length)}}).catch(e=>console.warn("레이드 기체 캡슐 반영 실패:",e)).finally(()=>{BT.gasFlushBusy=false});
+}
+// ----- 레이드 아이템: 음식 회복(F)과 얼음 폭탄(G) -----
+// 음식 사용 횟수는 내 저장 데이터(flags.raidUse)에 레이드 번호와 함께 적는다. 광장에서 나갔다 다시 들어와도 초기화되지 않는다.
+const raidUse=r=>{const u=S.flags.raidUse;return u&&u.seq===r.seq?u:{seq:r.seq,food:0,at:0}};
+function healInfo(r=NET.raid){
+  const u=raidUse(r),now=NET.be.now();
+  return{left:Math.max(0,HEAL_MAX-u.food),wait:Math.max(0,Math.min(HEAL_CD,u.at+HEAL_CD-now))/1000,have:Object.keys(FOOD_HEAL).reduce((s,k)=>s+have(k),0)};
+}
+// 모자란 하트가 2 이상이면 많이 회복하는 음식을, 1이면 적게 회복하는 음식을 먼저 고른다
+function healPick(missing){
+  const ids=Object.keys(FOOD_HEAL).filter(k=>have(k)>0);
+  ids.sort((a,b)=>missing>=2?FOOD_HEAL[b]-FOOD_HEAL[a]:FOOD_HEAL[a]-FOOD_HEAL[b]);
+  return ids[0]||null;
+}
+function btEat(){
+  if(!BT.on||!BT.raidMode||!NET.ok||!actRaid(NET.raid)||!isMem(NET.raid)||dl||fade.dir)return;
+  const r=NET.raid,h=healInfo(r);
+  if(BT.down>0){toast("쓰러진 동안에는 먹을 수 없어요.");return}
+  if(BT.hp>=BT.maxHp){toast("하트가 가득 차 있어요.");return}
+  if(h.left<=0){toast(`이번 레이드에서는 음식을 ${HEAL_MAX}번 모두 썼어요.`);return}
+  if(h.wait>0){toast(`아직 삼키는 중이에요. ${Math.ceil(h.wait)}초 뒤에 먹을 수 있어요.`);return}
+  const id=healPick(BT.maxHp-BT.hp);
+  if(!id){toast("회복할 음식이 없어요. 설탕 용액(요리방 실험대)이나 따뜻한 전투 식량(발열 팩 조리대)을 준비해요.",3600);return}
+  const u=raidUse(r),gain=Math.min(FOOD_HEAL[id],BT.maxHp-BT.hp);
+  S.flags.raidUse={seq:r.seq,food:u.food+1,at:NET.be.now()};
+  take(id,1);BT.hp+=gain;S.food=Math.min(100,S.food+FOOD[id]);save();updateHud();
+  BT.fx.push({x:P.x,y:P.y-26,t:0,txt:`${ITEMS[id].e} ♥+${gain}`,col:"#8ee08e"});
+  toast(`${ITEMS[id].e} ${ITEMS[id].n}으로 회복했어요. (남은 횟수 ${HEAL_MAX-u.food-1})`);
+}
+// 얼음 폭탄: 던진 서버 시각을 raid/ice 에 적는다(팀 전체 ICE_MAX 번). 멈춘 구간은 모든 참가자가 이 시각들로 똑같이 계산해
+// 공격 패턴의 시계와 문제 풀이 제한 시간에서 뺀다. 서버 값은 누구나 쓸 수 있으므로 범위를 벗어난 값은 버리고 ICE_MAX 개까지만 센다.
+const ICE_MS=10000,ICE_MAX=3;
+function iceUses(r){
+  if(!r||!r.ice||typeof r.ice!=="object"||!NET.be)return[];
+  const now=NET.be.now();
+  return Object.values(r.ice).filter(t=>Number.isFinite(t)&&t>=r.seq-5000&&t<=now+5000).sort((a,b)=>a-b).slice(0,ICE_MAX);
+}
+function raidFrozenMs(r,from,to){let sum=0,end=from;for(const at of iceUses(r)){const a=Math.max(at,end),b=Math.min(at+ICE_MS,to);if(b>a){sum+=b-a;end=b}}return sum}
+// base 부터 흐른 초에서 얼음으로 멈춘 시간을 뺀 값
+const raidSecs=(r,base=r.t0,now=NET.be.now())=>(now-base-raidFrozenMs(r,base,now))/1000;
+// 지금 얼어 있으면 남은 초, 아니면 0
+function iceLeft(r=NET.raid){
+  if(!actRaid(r)||!NET.be)return 0;
+  const now=NET.be.now();let left=0;
+  for(const at of iceUses(r))if(now<at+ICE_MS)left=Math.max(left,Math.min(ICE_MS,at+ICE_MS-now));
+  return left/1000;
+}
+function btIceBomb(){
+  if(!BT.on||!BT.raidMode||!NET.ok||!actRaid(NET.raid)||!isMem(NET.raid)||dl||fade.dir||BT.iceBusy)return;
+  const r=NET.raid,seq=r.seq;
+  if(BT.down>0){toast("쓰러진 동안에는 던질 수 없어요.");return}
+  if(!have("icebomb")){toast("얼음 폭탄이 없어요. 공방 제작대에서 얼음 3 + 유리병 1로 만들어요.",3400);return}
+  if(iceLeft(r)>0){toast("이미 얼어 있어요. 녹은 뒤에 던지세요.");return}
+  if(iceUses(r).length>=ICE_MAX){toast(`이번 레이드에서는 팀이 얼음 폭탄을 ${ICE_MAX}번 모두 썼어요.`);return}
+  if(Math.hypot(BT_GOLEM[0]-P.x,BT_GOLEM[1]-P.y)>=BT_CFG.bossRange){toast("솥 정령에게 더 가까이 가서 던지세요.");return}
+  BT.iceBusy=true;
+  Promise.resolve(NET.be.transaction(raidPath(),cur=>{
+    if(!cur||cur.seq!==seq||!actRaid(cur))return;
+    const ice=Object.assign({},cur.ice||{}),n=Object.keys(ice).length,now=NET.be.now();
+    if(n>=ICE_MAX||Object.values(ice).some(t=>now<t+ICE_MS))return;
+    ice["k"+n]=now;return Object.assign({},cur,{ice});
+  })).then(tx=>{
+    if(!tx.committed){toast("지금은 던질 수 없었어요. 폭탄은 그대로 있어요.");return}
+    take("icebomb",1);save();
+  }).catch(e=>{console.warn("얼음 폭탄 사용 실패:",e);toast("서버에 반영하지 못했어요. 폭탄은 그대로 있어요.")}).finally(()=>{BT.iceBusy=false});
+}
+// 얼고 녹는 순간의 알림과 파편(던진 사람뿐 아니라 모든 참가자에게 보인다)
+function btIceSync(r){
+  const on=iceLeft(r)>0;if(on===BT.iceOn)return;
+  BT.iceOn=on;
+  if(on){
+    for(let i=0;i<28;i++)BT.fx.push({x:BT_GOLEM[0]+(Math.random()-.5)*30,y:BT_GOLEM[1]-8,t:0,vx:(Math.random()-.5)*110,vy:-30-Math.random()*60,pop:1});
+    BT.shake=Math.max(BT.shake,.25);btSay("❄ 얼음 폭탄! 시간 정지",3);
+  }else btSay("💧 얼음이 녹았어요!",2);
 }
 // ----- 레이드와 연결: 참가 중이면 자동으로 켜고, 단계가 바뀌면 전투를 새로 시작한다 -----
 function btRaidSync(){
@@ -2362,7 +2452,7 @@ function btRaidPattern(r,e,N,si){
 }
 // 레이드 전투의 출현·장판·거품: 모두 단계 시작 시각(r.t0)부터 흐른 서버 시간 e 로 정해진다(모든 참가자가 같은 것을 본다).
 function btRaidSpawn(r){
-  const C=BT_CFG,cfg=BT_STG[r.st],si=BT_STG_NO[r.st],N=Math.max(1,Math.min(RAID_MAX,r.N|0||1)),e=(NET.be.now()-(r.act0||r.t0))/1000;
+  const C=BT_CFG,cfg=BT_STG[r.st],si=BT_STG_NO[r.st],N=Math.max(1,Math.min(RAID_MAX,r.N|0||1)),e=raidSecs(r,r.act0||r.t0);
   const gap=cfg.gap/(.75+.25*N)/(r.difficulty==="hard"?.78:r.difficulty==="easy"?1.2:1),K=(r.bt&&r.bt.k)||{};
   // 다른 사람이 이미 처치한 몬스터는 내 화면에서도 사라진다(드롭은 처치한 사람만)
   for(let i=BT.mons.length-1;i>=0;i--){const m=BT.mons[i];if(m.key&&K[m.key]&&K[m.key]!==NET.uid){for(let k=0;k<6;k++)BT.fx.push({x:m.x,y:m.y-4,t:0,vx:(Math.random()-.5)*60,vy:-20-Math.random()*40,pop:1});BT.mons.splice(i,1)}}
@@ -2422,7 +2512,9 @@ function btUpdate(dt){
   }
   // 쓰러짐: 시간이 지나면 스스로 일어난다(팀원이 살려 주면 더 빨리)
   if(BT.down>0){BT.down-=dt;if(BT.down<=0)btStandUp()}
-  if(rm){if(BT.combat)btRaidSpawn(NET.raid);btRevive(NET.raid,dt)}
+  if(rm){btIceSync(NET.raid);if(BT.combat)btRaidSpawn(NET.raid);btRevive(NET.raid,dt)}
+  // 얼음 폭탄: 정령과 부하·장판·탄은 그 자리에서 멈추고(닿아도 다치지 않음), 내 공격·드롭·효과는 그대로 움직인다.
+  const frz=!!(rm&&BT.iceOn);if(frz)BT.bossAnimT=0;
   // ----- 연습 전투 웨이브 진행 -----
   if(!rm&&!BT.win){
     if(BT.wState==="break"){
@@ -2472,7 +2564,7 @@ function btUpdate(dt){
       if(rm&&m.key&&NET.ok)NET.be.set(`${btRaidBase()}/k/${m.key}`,NET.uid);   // 처치를 서버에 적어 다른 참가자 화면에서도 사라지게 한다
       BT.mons.splice(i,1);continue;
     }
-    if(BT.down>0)continue;
+    if(BT.down>0||frz)continue;
     const dx=P.x-m.x,dy=P.y-m.y,d=Math.hypot(dx,dy)||1;let vx=dx/d*K.spd,vy=dy/d*K.spd;
     if(m.k==="w"){const w=Math.sin(BT.t*5+m.ph)*26;vx+=-dy/d*w;vy+=dx/d*w}   // 증기 쪽은 구불구불 다가온다
     for(const o of BT.mons){if(o===m)continue;const ox=m.x-o.x,oy=m.y-o.y,od=Math.hypot(ox,oy);if(od>0&&od<10){vx+=ox/od*22;vy+=oy/od*22}}
@@ -2487,7 +2579,7 @@ function btUpdate(dt){
     if(d<K.r+5)btHurt(1);
   }
   // 골렘 장판
-  for(let i=BT.haz.length-1;i>=0;i--){
+  for(let i=frz?-1:BT.haz.length-1;i>=0;i--){
     const h=BT.haz[i];h.t+=dt;
     // 1단계: 응축 표식이 완성되는 순간 솥에서 해당 위치로 뜨거운 증기탄을 발사한다.
     if(rm&&BT.stage==="p1"&&h.ch&&!h.fired&&h.t>=C.hzWarn){h.fired=true;btBossProjectile("steam",h.x,h.y);if(!BT.bannerT)btSay("솥 정령이 증기를 뿜어요!",1.1)}
@@ -2495,13 +2587,13 @@ function btUpdate(dt){
     if(h.t>C.hzWarn+C.hzBurst+.25)BT.haz.splice(i,1);
   }
   // 2단계 교차 분사 띠: 예고가 끝난 뒤 짧게 분사하며, 그때 띠 안에 있으면 맞는다(구르기 무적이면 피한다)
-  for(let i=BT.bands.length-1;i>=0;i--){
+  for(let i=frz?-1:BT.bands.length-1;i>=0;i--){
     const b=BT.bands[i];b.t+=dt;
     if(!b.hit&&b.t>=b.warn&&b.t<=b.warn+b.burst&&(b.axis==="h"?Math.abs(P.y-b.pos):Math.abs(P.x-b.pos))<b.half+3){if(btHurt(1))b.hit=true}
     if(b.t>b.warn+b.burst+.25)BT.bands.splice(i,1);
   }
   // 골렘 거품
-  for(let i=BT.shots.length-1;i>=0;i--){
+  for(let i=frz?-1:BT.shots.length-1;i>=0;i--){
     const s=BT.shots[i],dx=s.targetX===undefined?s.vx:s.targetX-s.x,dy=s.targetY===undefined?s.vy:s.targetY-s.y,dist=Math.hypot(dx,dy),step=Math.hypot(s.vx,s.vy)*dt;s.spin=(s.spin||0)+dt*(s.kind==="lid"?12:4);
     if(s.targetX!==undefined&&step>=dist){s.x=s.targetX;s.y=s.targetY;s.life=0}else{s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt}
     const hit=Math.hypot(P.x-s.x,P.y-6-s.y)<(s.r||6)&&btHurt(1);
@@ -2649,9 +2741,10 @@ function btOverlay(){
   const v3=!!(window.VIEW3D&&VIEW3D.handles(scene)),spot=(x,y,dy=0,h=0)=>v3?VIEW3D.project(x,y+dy,h):[(x-cam.x)*SC,(y-cam.y)*SC],[px,py]=spot(P.x,P.y);
   const mobUI=document.documentElement.classList.contains("mob"),cx=mobUI?px:curWin&&curWin.dock?306:W/2;   // PC 도킹 패널이 떠 있으면 안내를 왼쪽 보이는 영역의 가운데에 둔다
   // 3D 보기의 모바일은 캐릭터가 화면 아래쪽에 있어, 캐릭터 기준이 아니라 화면 위·아래의 정해진 높이에 둔다
-  const rel=mobUI&&!v3,yWave=rel?py-158:mobUI?112:96,yBan=rel?py-94:mobUI?176:170,yWin=rel?py-58:mobUI?212:204,yDn=rel?py-30:300,yHeart=rel?py+118:mobUI?548:516,yInfo=rel?py+142:mobUI?574:538;
+  const rel=mobUI&&!v3,yWave=rel?py-158:mobUI?112:96,yBan=rel?py-94:mobUI?176:170,yWin=rel?py-58:mobUI?212:204,yDn=rel?py-30:300,yHeart=rel?py+(BT.raidMode?84:118):mobUI?(BT.raidMode?470:548):516,yInfo=rel?py+(BT.raidMode?108:142):mobUI?(BT.raidMode?496:574):538;   // 모바일 레이드에서는 아이템 버튼에 가리지 않게 위로
   if(mobUI&&curWin&&curWin.dock)return;   // 모바일에서 풀이 패널이 떠 있으면 전투 표시는 숨긴다(좁은 화면에서 겹침 방지)
   if(BT.flash>0){const a=BT.flash/.25*.28,gr=ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.85);gr.addColorStop(0,"rgba(255,60,40,0)");gr.addColorStop(1,`rgba(255,60,40,${a.toFixed(2)})`);ctx.fillStyle=gr;ctx.fillRect(0,0,W,H)}
+  if(BT.raidMode&&BT.iceOn){const gr=ctx.createRadialGradient(W/2,H/2,H*.32,W/2,H/2,H*.9);gr.addColorStop(0,"rgba(150,215,255,0)");gr.addColorStop(1,"rgba(150,215,255,.34)");ctx.fillStyle=gr;ctx.fillRect(0,0,W,H)}
   ctx.textAlign="center";ctx.font=`bold 15px ${FONT}`;ctx.lineJoin="round";
   for(const f of BT.fx){if(!f.txt)continue;const[sx,fy]=spot(f.x,f.y,20,1.6),sy=fy-f.t*40;ctx.globalAlpha=Math.max(0,1-f.t/.9);ctx.lineWidth=4;ctx.strokeStyle="rgba(40,25,20,.9)";ctx.strokeText(f.txt,sx,sy);ctx.fillStyle=f.col;ctx.fillText(f.txt,sx,sy);ctx.globalAlpha=1}
   // 단계·웨이브 표시(위 가운데)와 안내 문구
@@ -2689,7 +2782,8 @@ function btOverlay(){
     ctx.font=`bold ${mobUI?15:17}px ${FONT}`;ctx.lineWidth=4;ctx.strokeStyle="rgba(40,25,20,.9)";
     let pt,pc;
     const solveIn=NET.be&&NET.raid?Math.max(0,Math.ceil((NET.raid.t0-NET.be.now())/1000)):0;
-    if(!BT.combat){pt=curWin&&curWin.dock?"🧪 문제 풀이 시간 — 패널에서 조작해요 (R: 접기)":"🧪 문제 풀이 시간 — R(장치 버튼)로 패널 펴기";pc="#9de8b0"}
+    if(BT.iceOn){pc="#bfeaff";pt=!BT.combat?(mobUI?"❄ 시간 정지 — 천천히 풀어요":"❄ 제한 시간이 멈췄어요 — 지금 천천히 풀어요"):mobUI?"❄ 정령 정지 — 공격하고 회복!":"❄ 정령이 얼었어요 — 지금 마음껏 공격하고, 다쳤으면 F 로 회복!"}
+    else if(!BT.combat){pt=curWin&&curWin.dock?"🧪 문제 풀이 시간 — 패널에서 조작해요 (R: 접기)":"🧪 문제 풀이 시간 — R(장치 버튼)로 패널 펴기";pc="#9de8b0"}
     else if(NET.raid&&raidBossOf(NET.raid).hp<=RAID_BOSS_GATE){pt="✨ 정령이 지쳤어요 — 문제 풀이를 여는 중";pc="#ffe08a"}
     else if(BT.rec){pt="🛡 숨을 고르며 계속 공격하세요 — 정령 체력이 문턱에 도달하면 문제 풀이가 열려요";pc="#8ee08e"}
     else if(BT.pcol){const k=BT_P3COL.indexOf(BT.pcol);pt=`다음 탄: ${BT_P3NAME[k]} (${["동그라미","네모","십자"][k]})`;pc=BT.pcol}
@@ -2708,6 +2802,13 @@ function btOverlay(){
   const tx=mobUI?`처치 ${BT.kills} · 🧂 ${BT.sol} · 💨 ${BT.gas} · ${ready?"구르기 준비":Math.ceil(BT.rollCd*10)/10+"초"}`:`구르기 ${ready?"준비됨":Math.ceil(BT.rollCd*10)/10+"초"}  ·  처치 ${BT.kills}  ·  🧂 용질 ${BT.sol}  ·  💨 캡슐 ${BT.gas}  ·  ${Math.floor(BT.t)}초`;
   if(mobUI)ctx.textAlign="center";
   ctx.strokeText(tx,mobUI?cx:24,yInfo);ctx.fillText(tx,mobUI?cx:24,yInfo);
+  // 레이드 아이템 남은 수(PC: 하트 오른쪽, 모바일: 하트 위)
+  if(BT.raidMode&&NET.ok&&NET.be&&actRaid(NET.raid)){
+    const h=healInfo(),bl=ICE_MAX-iceUses(NET.raid).length,ic=iceLeft(),il=`F 음식 ${h.have}개 · ${h.left}번${h.wait>0?` (${Math.ceil(h.wait)}초)`:""}   G 얼음 폭탄 ${have("icebomb")}개 · 팀 ${bl}번${ic>0?`   ❄ 정지 ${Math.ceil(ic)}초`:""}`;
+    ctx.fillStyle=ic>0?"#bfeaff":"#fff0c4";ctx.font=`bold ${mobUI?12:14}px ${FONT}`;
+    const ix=mobUI?cx:hx+BT.maxHp*28+14,iy=mobUI?yHeart-28:yHeart-4;
+    ctx.strokeText(mobUI?(ic>0?`❄ 시간 정지 ${Math.ceil(ic)}초`:`음식 ${h.left}번 · 팀 폭탄 ${bl}번`):il,ix,iy);ctx.fillText(mobUI?(ic>0?`❄ 시간 정지 ${Math.ceil(ic)}초`:`음식 ${h.left}번 · 팀 폭탄 ${bl}번`):il,ix,iy);
+  }
   ctx.textAlign="center";
 }
 function updatePlazaHud(){
@@ -2718,11 +2819,11 @@ function updatePlazaHud(){
   np.style.display="block";np.textContent=NET.ok?`🌐 광장 ${NET.ch.slice(1)} · ${NET.count}명${NET.be.kind==="local"?" (연습 모드)":""}`:"🌐 연결 중…";
   const r=NET.raid;
   if(!r||!NET.ok){rh.style.display="none";return}
-  const e=(NET.be.now()-r.t0)/1000,lim=raidTimeLimit(r),attack=actRaid(r)&&raidIsAttack(r);
+  const e=raidSecs(r),lim=raidTimeLimit(r),attack=actRaid(r)&&raidIsAttack(r),ice=iceLeft(r);
   const nm={lobby:"모집 중",p1:"1단계 증기 방어막",p2:"2단계 과열 제어",p3:"3단계 가스 과압",won:"클리어!",lost:"실패"}[r.st]||"";
   const dd=RD.danger,act=actRaid(r),warn=act&&dd>.6,boss=raidBossOf(r),pct=Math.round(100*boss.hp/(boss.max||RAID_BOSS_MAX));
   const left=r.st==="p2"?lim-RD.stab:lim?lim-e:0;   // 2단계는 안정화 진행도 기준으로 남은 시간
-  rh.style.display="block";rh.textContent=`${warn?"⚠ ":attack?"⚔ ":"🍲 "}레이드 ${nm}${attack?` · 정령 체력 ${pct}% · 가까이 가서 공격`:lim?` · ${Math.max(0,Math.ceil(left))}초`:""}${act?` · 불안정 ${Math.round(dd*100)}%`:""}${isMem(r)?"":" (관전)"}`;
+  rh.style.display="block";rh.textContent=`${warn?"⚠ ":attack?"⚔ ":"🍲 "}레이드 ${nm}${attack?` · 정령 체력 ${pct}% · 가까이 가서 공격`:lim?` · ${Math.max(0,Math.ceil(left))}초`:""}${act?` · 불안정 ${Math.round(dd*100)}%`:""}${ice>0?` · ❄ 정지 ${Math.ceil(ice)}초`:""}${isMem(r)?"":" (관전)"}`;
   rh.style.borderColor=act?(dd>.6?"#c0392b":dd>.35?"#d6892a":"#9b6b43"):"";rh.style.background=warn?"rgba(255,228,222,.96)":"";   // 위험할수록 알약의 테두리·바탕이 붉어진다
 }
 // 공동 광장 시각: Firebase 서버 시각을 한국 표준시(UTC+9)의 실제 시각으로 표시한다.
@@ -2732,6 +2833,8 @@ function gmin(){return scene==="plaza"&&NET.ok&&NET.be?plazaMin():S.min}
 function plazaKey(code){
   if(code==="KeyB"&&BT.enabled){btToggle();return true}
   if(code==="Space"&&BT.on){btRoll();return true}   // 전투 중 Space 는 구르기(상호작용은 E)
+  if(code==="KeyF"&&BT.raidMode){btEat();return true}
+  if(code==="KeyG"&&BT.raidMode){btIceBomb();return true}
   if(code==="KeyR"&&BT.raidMode&&NET.raid){   // 레이드 전투 중 장치 창 열기/닫기
     if(curWin&&curWin.raid)closeWin();else if(!curWin&&!dl){if(raidProblemOpen())winRaid();else toast("⚔ 공격 구간이에요. 공격이 끝나면 문제 풀이 시간이 열려요.",2600)}
     return true}
@@ -2755,7 +2858,7 @@ function enterPlaza(){
   fadeTo(()=>{
     lastOut=[54*16,24*16+4];buildPlazaOnce();
     scene="plaza";CUR=null;P.x=PLZ.spawn[0];P.y=PLZ.spawn[1];P.dir=3;camSnap();
-    $("hint").textContent=HINT_PLAZA+(BT.enabled?" · B 연습 전투 · Space 구르기 · R 장치 창":"");netConnect();
+    $("hint").textContent=HINT_PLAZA+(BT.enabled?" · B 연습 전투 · Space 구르기":"")+" · 레이드: R 장치 · F 회복 · G 얼음 폭탄";netConnect();
   });
 }
 // 광장을 벗어나면 전투를 끝낸다. btUpdate 는 광장에서만 돌아서, 그냥 두면 섬에서도 전투 상태가 남아 달리기·걷기가 막힌다.
@@ -2782,14 +2885,16 @@ function drawPlzObj(o){
   if(o.sub==="golem"){
     // 상태(위험도 RD.danger)에 따라 증기 색·흔들림·경고등·압력계·밸브 바퀴·바닥 경고 고리가 달라진다. 연출만 바꾸고 판정은 건드리지 않는다.
     const st=NET.raid?NET.raid.st:"idle",t=time,act=st==="p1"||st==="p2"||st==="p3",d=act?RD.danger:st==="lost"?1:0,rs=REDUCE?.3:1;
-    const raidAtk=BT.raidMode&&BT.stage===st&&BT.cur&&!BT.rec,atkPulse=raidAtk?(REDUCE?.5:.5+.5*Math.sin(t*25)):0,lidLift=raidAtk?Math.round(2+3*atkPulse):0;
-    const sh=act?Math.round(Math.sin(t*28)*(.5+2.4*d)*rs+(raidAtk?Math.sin(t*48)*2.5*rs:0)):0;
+    const frozen=NET.ok&&iceLeft()>0;   // 얼음 폭탄으로 멈춘 동안에는 흔들림·공격 동작이 없다
+    const raidAtk=!frozen&&BT.raidMode&&BT.stage===st&&BT.cur&&!BT.rec,atkPulse=raidAtk?(REDUCE?.5:.5+.5*Math.sin(t*25)):0,lidLift=raidAtk?Math.round(2+3*atkPulse):0;
+    const sh=act&&!frozen?Math.round(Math.sin(t*28)*(.5+2.4*d)*rs+(raidAtk?Math.sin(t*48)*2.5*rs:0)):0;
     const eyeBase={idle:"#ffd84a",lobby:"#ffd84a",p1:"#6fd0ea",p2:"#ff6a4a",p3:"#b58cff",won:"#6bc16b",lost:"#555a66"}[st]||"#ffd84a";
     const btHot=BT.on&&(BT.haz.length>0||BT.wState==="fight"&&BT.wave>=2);   // 연습 전투 중 장판을 쏘는 동안 눈이 붉다
-    const eye=BT.on&&BT.pcol?BT.pcol:raidAtk&&Math.floor(t*(REDUCE?2:8))%2?"#fff2a6":(act&&d>.7||btHot)&&Math.floor(t*(REDUCE?1:4))%2?"#ff4a3a":eyeBase;   // 패턴 공격 중에는 눈을 밝게 점멸해 공격 동작을 강조
+    const eye=frozen?"#d8f4ff":BT.on&&BT.pcol?BT.pcol:raidAtk&&Math.floor(t*(REDUCE?2:8))%2?"#fff2a6":(act&&d>.7||btHot)&&Math.floor(t*(REDUCE?1:4))%2?"#ff4a3a":eyeBase;   // 패턴 공격 중에는 눈을 밝게 점멸해 공격 동작을 강조
     const dv=st==="p2"&&NET.raid&&NET.ok?p2Devices(NET.raid):null;   // 2단계 장치(냉각 펌프·압력 밸브) 상태
     let[sr,sg,sb]=steamRGB(d);
     if(dv&&dv.pumps){sr=Math.round(sr*.55+140*.45);sg=Math.round(sg*.55+215*.45);sb=Math.round(sb*.55+255*.45)}   // 냉각 펌프가 돌면 증기가 푸르게 식는다
+    if(frozen){sr=190;sg=232;sb=255}
     if(act&&d>.45){   // 바닥의 위험 구역 표시: 점선 고리가 위험할수록 진해지고 천천히 돈다
       const al=(.25+.45*(d-.45)/.55).toFixed(2),ph=REDUCE?0:Math.floor(t*4);
       for(let i=0;i<44;i++){if((i+ph)%3)continue;const a=i/44*6.283;R(x+32+Math.cos(a)*(46+(REDUCE?0:Math.sin(t*3)*2)),y+44+Math.sin(a)*11,2,1,`rgba(255,70,50,${al})`)}
@@ -2813,7 +2918,7 @@ function drawPlzObj(o){
     R(x+19+sh,y+22,6,5,eye);R(x+39+sh,y+22,6,5,eye);R(x+21+sh,y+23,2,2,"#fff");R(x+41+sh,y+23,2,2,"#fff");
     const brow=act&&d>.6?"#593e48":"#555b6b";R(x+18+sh,y+19,8,1,brow);R(x+38+sh,y+19,8,1,brow);
     // 압력계: 2단계에서는 외부 압력이 파열선(3.0 atm)에 얼마나 가까운지, 그 밖에는 위험도를 바늘로 보여 준다
-    {let f=d;if(st==="p2"&&NET.raid&&NET.ok)f=clamp((p2State(NET.raid,(NET.be.now()-NET.raid.t0)/1000).Pext-1)/(PBURST-1),0,1);
+    {let f=d;if(st==="p2"&&NET.raid&&NET.ok)f=clamp((p2State(NET.raid,raidSecs(NET.raid)).Pext-1)/(PBURST-1),0,1);
       R(x+28+sh,y+20,8,8,"#2a2a34");R(x+29+sh,y+21,6,6,"#e8e4d4");R(x+29+sh,y+26,2,1,"#6bc16b");R(x+31+sh,y+26,2,1,"#e8c84a");R(x+33+sh,y+26,2,1,"#e85a5a");
       const a=Math.PI*(1+f);for(let k=1;k<=3;k++)R(x+32+Math.cos(a)*k+sh,y+26+Math.sin(a)*k,1,1,"#c0392b")}
     if(st==="won"){R(x+22+sh,y+31,20,2,"#303542");R(x+22+sh,y+30,2,2,"#303542");R(x+40+sh,y+30,2,2,"#303542");R(x+27+sh,y+31,10,1,"#f2f1df")}
@@ -2833,8 +2938,13 @@ function drawPlzObj(o){
     }
     // 경고등(뚜껑 위)
     if(act&&(d>.5||raidAtk))R(x+30+sh,y-4-lidLift,4,3,raidAtk?(Math.floor(t*(REDUCE?2:9))%2?"#fff0a0":"#ff4a3a"):Math.floor(t*(REDUCE?1:2+2*d))%2?"#ff4a3a":"#5a1a14");
+    // 얼음 폭탄: 솥 둘레와 뚜껑에 얼음 결정이 돋는다
+    if(frozen){
+      for(let i=0;i<9;i++){const ix=x+1+i*7,h=5+(i*5)%7,iy=y+41-h;R(ix,iy+2,5,h-2,"rgba(150,214,255,.92)");R(ix+1,iy,3,2,"rgba(200,236,255,.95)");R(ix+1,iy+2,1,h-3,"#fff")}
+      for(let i=0;i<6;i++){const ix=x+12+i*8;R(ix,y+4,4,3,"rgba(214,242,255,.95)");R(ix+1,y+7,2,2+(i%3)*2,"rgba(170,224,255,.9)")}
+    }
     // 증기: 위험해질수록 많고 빠르고 높이 올라가며 색이 흰색→노랑→주황→붉은색으로 바뀐다(모바일은 입자를 줄인다)
-    if(act||st==="lobby"){
+    if(!frozen&&(act||st==="lobby")){
       const n=Math.max(3,Math.round((act?4+8*d:3)*(document.documentElement.classList.contains("mob")?.6:1))),sp=.7+1.2*d;
       for(let i=0;i<n;i++){const p=(t*sp+i/n)%1,sz=3+Math.round(p*3*(1+d));R(x+10+((i*37)%44)+Math.round(Math.sin(t*3+i)*3),y-4-Math.round(p*(18+22*d)),sz,sz,`rgba(${sr},${sg},${sb},${(.75*(1-p)).toFixed(2)})`)}
     }else if(st==="won"){   // 진정되면 초록빛 반짝임이 천천히 오른다
@@ -2952,7 +3062,7 @@ const STEAM_K=[[0,[240,248,255]],[.4,[255,236,150]],[.7,[255,160,70]],[1,[236,72
 function steamRGB(d){d=clamp(d,0,1);for(let i=0;i<STEAM_K.length-1;i++){const a=STEAM_K[i],b=STEAM_K[i+1];if(d<=b[0]){const t=(d-a[0])/(b[0]-a[0]);return a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*t))}}return STEAM_K[3][1]}
 function raidDanger(){
   const r=NET.raid;if(!r||!NET.ok||!NET.be)return 0;
-  const e=(NET.be.now()-r.t0)/1000;
+  const e=actRaid(r)?raidSecs(r):0;
   if(r.st==="won"||r.st==="lobby")return 0;
   if(r.st==="lost")return 1;
   // 솥 불안정도: 실패 조건에 가까워질수록 오르고, 실패하는 순간(시간 초과·파열·끓어 넘침) 100%가 된다.
@@ -3099,7 +3209,8 @@ function raidTick(dt){
   const step=RD.lastT?clamp((nowT-RD.lastT)/1000,.05,1.5):.25;RD.lastT=nowT;
   const r=NET.raid;
   if(!r){RD.last="";RD.dead=0;return}
-  const now=NET.be.now(),e=(now-r.t0)/1000,key=r.seq+":"+r.st,live=liveMem(r);
+  // 진행 중인 단계의 e 는 얼음 폭탄으로 멈춘 시간을 뺀다. 모집·결과 화면의 정리 시간은 그대로 흐른다.
+  const now=NET.be.now(),e=actRaid(r)?raidSecs(r,r.t0,now):(now-r.t0)/1000,key=r.seq+":"+r.st,live=liveMem(r);
   // 모집 중인 레이드에 남은 내 이전 접속(새로고침 전 탭) 참가자를 정리한다.
   if(r.st==="lobby"){
     const old=rMem(r).filter(u=>u!==NET.uid&&(u===NET.auth||u.startsWith(NET.auth+"_"))&&!(NET.players[u]&&now-NET.players[u].t<STALE));
@@ -3123,7 +3234,7 @@ function raidTick(dt){
     const s=p2State(r,e),hot=s.T>s.Tb;
     if(amDriver(r)){
       if(!RD.drv){RD.drv=true;RD.meter=Math.max(RD.meter,r.hot||0);RD.stab=Math.max(RD.stab,r.stab||0)}
-      RD.meter=clamp(RD.meter+(hot?step:-step),0,raidDifficulty(r).overheat);
+      RD.meter=clamp(RD.meter+(hot?(iceLeft(r)>0?0:step):-step),0,raidDifficulty(r).overheat);   // 얼어 있는 동안에는 과열이 쌓이지 않는다
       if(e>=0)RD.stab+=step*s.mult;   // 공격 구간이 끝난 뒤 문제 풀이 시간부터 안정화 시간을 센다.
       const w={};
       if(Math.abs((r.hot||0)-RD.meter)>=.4)w.hot=+RD.meter.toFixed(2);
@@ -3229,7 +3340,7 @@ function raidBuild(b){
   const r=NET.raid,live=[];RD.liveFn=()=>live.forEach(f=>f());
   if(!NET.ok){b.append(el("div","empty","광장에 연결 중이에요…"));return}
   if(!r){
-    b.append(el("div","note","솥 골렘이 끓어 넘치기 직전이에요! 힘을 합쳐 세 단계를 넘기면 진정시킬 수 있어요.<br>각 단계는 <b>정령 공격 → 체력을 25%까지 낮추기 → 화학 문제</b> 순서로 진행돼요. 정령 가까이 다가가면 자동으로 공격하고, 구르기(Space/터치 버튼)로 패턴을 피하세요. 체력 문턱에 도달하면 장치 패널이 자동으로 열려요(R·장치 버튼: 접기/펴기). 패널을 띄운 채 움직일 수 있어요.<br>① <b>증기 방어막</b> — 용질을 넣어 증기 압력을 낮추기<br>② <b>과열 제어</b> — 압력 밸브로 끓는점을 조절하고 냉각 펌프로 열원을 식혀 끓어 넘침 막기 (두 장치를 함께 쓰면 더 빨리 안정화!)<br>③ <b>가스 과압</b> — 목표 분압에 맞게 기체를 섞기<br>혼자서도 할 수 있지만 3명 이상이면 더 재미있어요. (최대 8명)"));
+    b.append(el("div","note","솥 골렘이 끓어 넘치기 직전이에요! 힘을 합쳐 세 단계를 넘기면 진정시킬 수 있어요.<br>각 단계는 <b>정령 공격 → 체력을 25%까지 낮추기 → 화학 문제</b> 순서로 진행돼요. 정령 가까이 다가가면 자동으로 공격하고, 구르기(Space/터치 버튼)로 패턴을 피하세요. 체력 문턱에 도달하면 장치 패널이 자동으로 열려요(R·장치 버튼: 접기/펴기). 패널을 띄운 채 움직일 수 있어요.<br>① <b>증기 방어막</b> — 용질을 넣어 증기 압력을 낮추기<br>② <b>과열 제어</b> — 압력 밸브로 끓는점을 조절하고 냉각 펌프로 열원을 식혀 끓어 넘침 막기 (두 장치를 함께 쓰면 더 빨리 안정화!)<br>③ <b>가스 과압</b> — 목표 분압에 맞게 기체를 섞기<br>🍱 <b>F</b> 음식으로 하트 회복(레이드당 3번) · 💣 <b>G</b> 얼음 폭탄으로 정령과 제한 시간 10초 정지(팀 3번). 아이템 없이도 클리어할 수 있어요.<br>혼자서도 할 수 있지만 3명 이상이면 더 재미있어요. (최대 8명)"));
     const sel=el("select"),levels=[["easy","쉬움 · 여유로운 공격, 짧은 안정화, 간단한 목표"],["normal","보통 · 기본 난이도"],["hard","어려움 · 빠른 공격, 까다로운 화학 목표"]];
     for(const[v,label]of levels){const o=el("option","",label);o.value=v;o.selected=v==="normal";sel.append(o)}
     const row=el("div","row"),bt=el("button","btn","레이드 모집 시작");row.append(el("span","sub","난이도"),sel,bt);bt.onclick=()=>raidOpen(sel.value);b.append(row,el("div","note",raidRecordHtml()));return;
@@ -3247,8 +3358,8 @@ function raidBuild(b){
   }
   const head=el("div","sub","");b.append(head);
   const clock=()=>{const R_=NET.raid,st=R_.st,lim=raidTimeLimit(R_);if(!lim)return"";
-    const e=(NET.be.now()-R_.t0)/1000;if(raidIsAttack(R_)){const b=raidBossOf(R_);return`⚔ 정령 체력 ${Math.ceil(100*b.hp/(b.max||RAID_BOSS_MAX))}% · 가까이 가면 자동 공격 · ${RAID_BOSS_GATE}%에서 문제 시작`}
-    return st==="p2"?`안정화까지 약 ${Math.max(0,Math.ceil(lim-RD.stab))}초`:`문제 풀이 남은 시간 ${Math.max(0,Math.ceil(lim-e))}초`};
+    const e=raidSecs(R_),ic=iceLeft(R_),it=ic>0?`❄ 시간 정지 ${Math.ceil(ic)}초 · `:"";if(raidIsAttack(R_)){const b=raidBossOf(R_);return it+`⚔ 정령 체력 ${Math.ceil(100*b.hp/(b.max||RAID_BOSS_MAX))}% · 가까이 가면 자동 공격 · ${RAID_BOSS_GATE}%에서 문제 시작`}
+    return it+(st==="p2"?`안정화까지 약 ${Math.max(0,Math.ceil(lim-RD.stab))}초`:`문제 풀이 남은 시간 ${Math.max(0,Math.ceil(lim-e))}초`)};
   if(r.st==="won"||r.st==="lost"){
     head.textContent=r.st==="won"?"🎉 레이드 클리어!":"💥 레이드 실패";
       b.append(el("div","note",`난이도: <b>${raidDifficulty(r).label}</b><br>${esc(String(r.why||"").slice(0,200))}`));
@@ -3269,6 +3380,10 @@ function raidBuild(b){
   // 솥 불안정도: 모든 단계에서 같은 게이지. 가득 차거나 제한 시간이 끝나면 실패한다.
   {const bI=lbar("솥 불안정도",200);b.append(bI.row);
     live.push(()=>{const d=RD.danger,[sr,sg,sb]=steamRGB(d);bI.set(`${Math.round(d*100)}%${d>=.85?" ⚠ 위험!":""}`,d*100,`rgb(${sr},${sg},${sb})`)})}
+  if(mine){   // 얼음 폭탄: 문제 풀이 중에도 던져 제한 시간을 멈출 수 있다
+    const bb=el("button","btn",""),bi=el("span","note",""),row=el("div","row");bb.onclick=()=>btIceBomb();row.append(bb,bi);b.append(row);
+    live.push(()=>{const R_=NET.raid,left=ICE_MAX-iceUses(R_).length,ic=iceLeft(R_);bb.textContent=`💣 얼음 폭탄 던지기 (보유 ${have("icebomb")})`;bb.classList.toggle("dis",!have("icebomb")||left<=0||ic>0);bi.textContent=ic>0?`❄ 시간 정지 ${Math.ceil(ic)}초`:`팀 남은 횟수 ${left}/${ICE_MAX} · 솥 가까이에서 (G)`});
+  }
   if(r.st==="p1"){
     head.textContent="① 증기 방어막 — 증기 압력을 낮춰라";
     const goal=p1GoalP(r),keep=Math.round(100*(1-p1GoalX(r)));
@@ -3313,7 +3428,7 @@ function raidBuild(b){
     const bT=lbar("열원 온도",200),bB=lbar("끓는점 Tb",200),bS=lbar("과열도 (T−Tb)",200),bPx=lbar("외부 압력",200),bM=lbar("끓어 넘침 위험",200),bST=lbar("안정화 진행도",200),syn=el("div","note"),tm=el("div","note");
     b.append(bT.row,bB.row,bS.row,bPx.row,bM.row,bST.row,syn,tm);
     live.push(()=>{
-      const R_=NET.raid,e=(NET.be.now()-R_.t0)/1000,s=p2State(R_,e);
+      const R_=NET.raid,e=raidSecs(R_),s=p2State(R_,e);
       const goal=raidTimeLimit(NET.raid);bST.set(`${Math.min(100,Math.round(RD.stab/goal*100))}%${s.mult>1?` (×${s.mult})`:""}`,RD.stab/goal*100,s.mult>1?"#5cc9a7":"#8a8ea2");
       syn.innerHTML=s.team?"🤝 <b>팀워크!</b> 서로 다른 사람이 압력 밸브와 냉각 펌프를 함께 쓰고 있어요. 안정화가 <b>2배</b> 빨라요.":s.syn?"🔗 <b>동조!</b> 압력 밸브와 냉각 펌프를 함께 쓰고 있어요. 안정화가 <b>1.5배</b> 빨라요. (서로 다른 사람이 쓰면 2배!)":"💡 압력 밸브(1칸 이상)와 냉각 펌프를 <b>함께</b> 쓰면 안정화가 빨라져요. 서로 다른 사람이 쓰면 더 빨라요.";
       bT.set(`${s.T.toFixed(1)} ℃${s.pumps?` (냉각 −${PUMP_COOL*s.pumps})`:""}`,(s.T-95)/40*100,s.T>s.Tb?"#e85a5a":"#e8802a");
@@ -3761,6 +3876,8 @@ const relMenu=bind(bMenu,()=>menu.classList.toggle("open"));
 const relRoll=bind(bRoll,()=>{fire("keydown","Space");fire("keyup","Space")});   // 전투 중 Space = 구르기
 const relRun=bind(document.getElementById("bRun"),()=>{if(!runOn&&S.food<=RUN.min){toast("🍚 배가 고파서 달릴 수 없어요.");return}runOn=!runOn;document.getElementById("bRun").classList.toggle("on",runOn)});
 const relDev=bind(bDev,()=>{fire("keydown","KeyR");fire("keyup","KeyR")});      // 레이드 전투 중 R = 장치 창
+const relFood=bind(document.getElementById("bFood"),()=>{fire("keydown","KeyF");fire("keyup","KeyF")});
+const relBomb=bind(document.getElementById("bBomb"),()=>{fire("keydown","KeyG");fire("keyup","KeyG")});
 menu.addEventListener("click",e=>{
   const b=e.target.closest("[data-m]");if(!b)return;const m=b.dataset.m;
   if(m==="close"){}
@@ -3781,7 +3898,7 @@ menu.addEventListener("click",e=>{
   dlgEl.addEventListener("click",e=>{if(!st.mob)return;if(Date.now()-lastTouch<600)return;if(e.target.closest(".opt"))return;advance()});
 }
 // ---- 입력이 남지 않도록 하는 안전장치
-function releaseAll(){padRelease();relRun();relAct();relBag();relMenu();relRoll();relDev()}
+function releaseAll(){padRelease();relRun();relAct();relBag();relMenu();relRoll();relDev();relFood();relBomb()}
 addEventListener("blur",releaseAll);addEventListener("pagehide",releaseAll);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseAll()});
 addEventListener("pointerup",e=>{if(e.pointerId===padId)padRelease()},true);
