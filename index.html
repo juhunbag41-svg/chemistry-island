@@ -276,7 +276,12 @@ const ITEMS={
  sand:{n:"모래",e:"🏖️",p:1,d:"해변에서 판 고운 모래. 유리병의 재료."},
  stick:{n:"나뭇가지",e:"🪵",p:2,d:"나무를 흔들면 떨어진다. 제작 재료."},
  ironore:{n:"철광석",e:"🪨",p:6,d:"산화 철이 많이 든 붉은 돌. 채굴섬의 채석장에서 캔다. 철은 이 광석에서 산소를 떼어 내(환원) 얻는다."},
- starore:{n:"별빛 광석",e:"✨",p:20,d:"밤하늘처럼 반짝이는 게임 속 가상의 광물. 유물의 연대를 아주 정확하게 알아내면 받는다."},
+ starore:{n:"별빛 광석",e:"✨",p:20,d:"밤하늘처럼 반짝이는 게임 속 가상의 광물. 채굴섬의 수정 동굴 입구에서 캐거나, 유물의 연대를 아주 정확하게 알아내면 받는다."},
+ iron:{n:"철",e:"🔩",p:15,d:"철광석의 산화 철에서 산소를 떼어 내(환원) 얻은 철. 용광로에서는 숯(탄소)에서 생긴 일산화 탄소가 산소를 가져간다: Fe₂O₃ + 3CO → 2Fe + 3CO₂."},
+ sword_iron:{n:"철검",e:"🗡️",p:60,atk:1,d:"철로 만든 검."},
+ sword_star:{n:"별빛 검",e:"⚔️",p:120,atk:2,d:"별빛 광석을 섞어 벼린 검."},
+ armor_iron:{n:"철갑옷",e:"🛡️",p:80,hearts:1,d:"철판을 이어 만든 갑옷."},
+ armor_star:{n:"별빛 갑옷",e:"🌟",p:150,hearts:2,d:"별빛 광석을 덧댄 갑옷."},
  flower:{n:"꽃",e:"🌼",p:4,d:"풀밭에서 꺾은 예쁜 꽃."},
  notefrag:{n:"노트 조각",e:"📄",p:3,d:"섬 곳곳에 흩어진 연구 기록 조각. 3장을 모으면 노트가 된다."},
  cao:{n:"산화 칼슘 10 g",e:"⚪",p:1,d:"물과 만나면 열을 내며 수산화 칼슘이 된다(발열 반응). 발열 팩의 재료."},
@@ -295,6 +300,11 @@ const ITEMS={
 };
 for(const s of["sugar","salt"])for(let n=1;n<=4;n++)ITEMS[`sol_${s}_${n}`]={n:`${s==="sugar"?"설탕":"소금"} 용액 (${n}스푼)`,e:s==="sugar"?"🍯":"🥣",p:(s==="sugar"?14:12)+n*8,d:`물 100 g에 ${s==="sugar"?"설탕":"소금"} ${n}스푼(${n/10} mol)을 녹인 용액.`};
 const RECIPES=[
+ {id:"iron",out:"iron",need:{ironore:2,stick:1},flag:"pickaxe",d:"나뭇가지를 숯으로 만들어 철광석을 환원한다(게임 속 간단한 제련)."},
+ {id:"sword_iron",out:"sword_iron",need:{iron:3,stick:2},flag:"pickaxe",d:"레이드에서 정령에게 주는 피해 +1."},
+ {id:"sword_star",out:"sword_star",need:{iron:3,starore:3},flag:"pickaxe",d:"레이드에서 정령에게 주는 피해 +2."},
+ {id:"armor_iron",out:"armor_iron",need:{iron:5},flag:"pickaxe",d:"레이드 하트 +1."},
+ {id:"armor_star",out:"armor_star",need:{iron:5,starore:4},flag:"pickaxe",d:"레이드 하트 +2."},
  {id:"bottle",out:"bottle",need:{sand:3},d:"유리 가마에서 모래를 녹여 병을 만든다."},
  {id:"notebook",out:"notebook",need:{notefrag:3},d:"흩어진 기록 조각을 한 권으로 엮는다."},
  {id:"syringe",out:"syringe",need:{bottle:1,stick:2},d:"유리병과 나뭇가지로 주사기 모형을 만든다."},
@@ -327,6 +337,10 @@ const RELICS={
 const HALF=5730,RELIC_MAX=9,RELIC_PCT={easy:[50,25,12.5],normal:[100*Math.SQRT1_2,50*Math.SQRT1_2],hard:[60,80]};
 const relicAge=pct=>HALF*Math.log2(100/pct);
 const have=id=>S.inv[id]||0;
+// 장비는 따로 착용하지 않는다. 보관함에 가진 것 중 가장 좋은 검 하나, 갑옷 하나만 레이드 전투에 적용된다(겹치지 않음).
+const bestGear=key=>Object.keys(ITEMS).filter(id=>ITEMS[id][key]&&have(id)>0).sort((a,b)=>ITEMS[b][key]-ITEMS[a][key])[0]||null;
+const gearBonus=key=>{const id=bestGear(key);return id?ITEMS[id][key]:0};
+const gearText=()=>[["atk","정령 피해"],["hearts","하트"]].map(([k,n])=>{const id=bestGear(k);return id?`${ITEMS[id].e} ${ITEMS[id].n}(${n} +${ITEMS[id][k]})`:""}).filter(Boolean).join(" · ");
 const solHave=(s,n)=>Object.keys(S.inv).some(k=>{const m=k.match(/^sol_(\w+)_(\d)$/);return m&&m[1]===s&&+m[2]>=n&&S.inv[k]>0});
 function takeSol(s,n){for(let i=n;i<=4;i++){const k=`sol_${s}_${i}`;if(have(k)>0){take(k,1);return true}}return false}
 const evCount=()=>Object.keys(S.evDone).length;
@@ -1270,7 +1284,7 @@ function winInv(){
     ids.forEach(id=>{const it=ITEMS[id],c=el("div","cell"+(invSel===id?" sel":""),`<div class="em">${it.e}</div><div class="nm">${it.n}</div><b>×${S.inv[id]}</b>`);c.onclick=()=>{invSel=id;refreshWin()};grid.append(c)});
     b.append(grid);
     if(invSel&&S.inv[invSel]){
-      const it=ITEMS[invSel],box=el("div","note",`<b>${it.e} ${it.n}</b> ×${S.inv[invSel]}<br>${it.d}<br>판매가 ${it.p} 코인${FOOD[invSel]?`<br>먹으면 배부름 +${FOOD[invSel]} (지금 ${Math.ceil(S.food)}/100)`:""}${FOOD_HEAL[invSel]?`<br>⚔ 레이드 전투에서 F 로 먹으면 하트 +${FOOD_HEAL[invSel]}`:""}`);
+      const it=ITEMS[invSel],box=el("div","note",`<b>${it.e} ${it.n}</b> ×${S.inv[invSel]}<br>${it.d}<br>판매가 ${it.p} 코인${FOOD[invSel]?`<br>먹으면 배부름 +${FOOD[invSel]} (지금 ${Math.ceil(S.food)}/100)`:""}${FOOD_HEAL[invSel]?`<br>⚔ 레이드 전투에서 F 로 먹으면 하트 +${FOOD_HEAL[invSel]}`:""}${it.atk||it.hearts?`<br>⚔ 레이드 ${it.atk?`정령 피해 +${it.atk}`:`하트 +${it.hearts}`} · ${bestGear(it.atk?"atk":"hearts")===invSel?"<b>적용 중</b>":"더 좋은 장비가 있어 적용되지 않아요"}`:""}`);
       if(FOOD[invSel]){const id=invSel,bt=el("button","btn"+(S.food>=100?" dis":""),"먹기");bt.onclick=()=>{if(eatFood(id))refreshWin()};box.append(el("br"),bt)}
       if(it.deco){const bt=el("button","btn","섬에 내려놓기");bt.onclick=()=>{if(placeDeco(invSel)){closeWin()}};box.append(el("br"),bt)}
       b.append(box);
@@ -1281,7 +1295,7 @@ function winInv(){
 function winCraft(){
   openWin("🔨 제작대",b=>{
     b.append(el("div","note","재료를 조합해 새 물건을 만들어요. 제작법은 돌턴의 퀘스트를 완료하며 늘어나요."));
-    const list=RECIPES.filter(r=>r.always||S.rec[r.id]);
+    const list=RECIPES.filter(r=>r.always||(r.flag&&S.flags[r.flag])||S.rec[r.id]);
     if(!list.length)b.append(el("div","empty","아직 아는 제작법이 없어요. 돌턴의 퀘스트를 진행해 보세요!"));
     for(const r of list){
       const it=ITEMS[r.out],can=Object.keys(r.need).every(k=>have(k)>=r.need[k]);
@@ -1487,7 +1501,7 @@ function winMap(){
 }
 function winHelp(){
   openWin("❓ 도움말",b=>{
-    b.append(el("div","",`<b>이동</b> 방향키 / WASD<br><b>상호작용</b> E · Space · Enter (바라보는 방향의 대상)<br><b>보관함</b> I　<b>일지</b> Q　<b>지도</b> M　<b>닫기</b> Esc<br><br>🌿 <b>모으기</b> 강물(물), 사탕수수(설탕), 해변 바위(소금), 모래 X표(모래), 나무 흔들기(나뭇가지), 꽃, 반짝이는 종이<br>⛏️ <b>채굴섬</b> 돌턴의 두 번째 퀘스트 뒤 남쪽 해변 선착장에서 배 → 채석장의 철광석(바위마다 하루 1번), 발굴터의 유물(3곳, 하루 1번) → 연구 천막에서 반감기로 연대 측정<br>🔨 <b>만들기</b> 공방 제작대 / 요리방 용액 실험 / 기체 실험대<br>🛍️ <b>팔기·사기</b> 상점 계산대<br>🪴 <b>꾸미기</b> 보관함에서 꾸미기 아이템 선택 → ‘내려놓기’ (놓은 것은 E로 다시 거둘 수 있어요)<br>😴 <b>잠자기</b> 내 집 침대 → 새 하루, 재료 다시 자람<br>🌐 <b>광장</b> 동쪽 이벤트 광장의 포털 → 공용 광장 (숫자 1~8 이모티콘, 채팅 없음). 가운데 솥 골렘과 협동 레이드: 증기 압력 내림 → 과열 제어(용질·압력에 따른 끓는점, 끓어 넘침) → 돌턴의 분압 법칙. 솥 불안정도 게이지가 가득 차기 전에 진정시켜요.<br><br>돌턴 박사는 섬을 산책하기도 해요. 일지(Q)에서 지금 어디쯤 있는지 알 수 있어요.`));
+    b.append(el("div","",`<b>이동</b> 방향키 / WASD<br><b>상호작용</b> E · Space · Enter (바라보는 방향의 대상)<br><b>보관함</b> I　<b>일지</b> Q　<b>지도</b> M　<b>닫기</b> Esc<br><br>🌿 <b>모으기</b> 강물(물), 사탕수수(설탕), 해변 바위(소금), 모래 X표(모래), 나무 흔들기(나뭇가지), 꽃, 반짝이는 종이<br>⛏️ <b>채굴섬</b> 돌턴의 두 번째 퀘스트 뒤 남쪽 해변 선착장에서 배 → 채석장의 철광석(바위마다 하루 1번), 발굴터의 유물(3곳, 하루 1번) → 연구 천막에서 반감기로 연대 측정, 수정 동굴 입구의 별빛 광석(3곳, 4번 두드리기)<br>🗡️ <b>장비</b> 공방 제작대에서 철 → 검·갑옷. 가진 것 중 가장 좋은 하나씩 레이드에 적용<br>🔨 <b>만들기</b> 공방 제작대 / 요리방 용액 실험 / 기체 실험대<br>🛍️ <b>팔기·사기</b> 상점 계산대<br>🪴 <b>꾸미기</b> 보관함에서 꾸미기 아이템 선택 → ‘내려놓기’ (놓은 것은 E로 다시 거둘 수 있어요)<br>😴 <b>잠자기</b> 내 집 침대 → 새 하루, 재료 다시 자람<br>🌐 <b>광장</b> 동쪽 이벤트 광장의 포털 → 공용 광장 (숫자 1~8 이모티콘, 채팅 없음). 가운데 솥 골렘과 협동 레이드: 증기 압력 내림 → 과열 제어(용질·압력에 따른 끓는점, 끓어 넘침) → 돌턴의 분압 법칙. 솥 불안정도 게이지가 가득 차기 전에 진정시켜요.<br><br>돌턴 박사는 섬을 산책하기도 해요. 일지(Q)에서 지금 어디쯤 있는지 알 수 있어요.`));
     const db=el("button","btn","🔒 개발자 모드");db.onclick=devGate;b.append(db);
   },420);
 }
@@ -1669,6 +1683,11 @@ function drawNode(n,fr){
   case"salt":if(used){R(x+4,y+11,8,3,"#cfd6dc")}else{R(x+2,y+11,12,3,"rgba(0,0,0,.15)");R(x+3,y+6,10,8,"#e8eef4");R(x+5,y+3,6,6,"#fff");R(x+6,y+4,2,2,"#cfe8ff");if(Math.floor(time*2+n.tx)%3===0)R(x+10,y+4,1,1,"#fff")}break;
   case"dig":if(used){R(x+4,y+9,8,4,"#caa86a");R(x+5,y+10,6,2,"#9a7a44")}else{R(x+5,y+8,6,5,"#e0c27a");R(x+6,y+9,1,1,"#a8884a");R(x+9,y+11,1,1,"#a8884a");R(x+4,y+6,1,1,"#a8884a");R(x+11,y+6,1,1,"#a8884a");R(x+7,y+7,1,1,"#a8884a")}break;
   case"flower":R(x+7,y+8,1,6,"#4aa04a");if(used){R(x+6,y+12,3,2,"#6bc16b")}else{const s=Math.round(wnd(n.tx,n.ty)*.9);R(x+5+s,y+5,5,5,n.col);R(x+7+s,y+3,1,2,n.col);R(x+7+s,y+10,1,1,n.col);R(x+3+s,y+7,2,1,n.col);R(x+10+s,y+7,2,1,n.col);R(x+7+s,y+7,1,1,"#ffe27a")}break;
+  case"crystal":{const k=shakeT[n.id]>0?Math.round(Math.sin(time*50)):0;
+    R(x,y+13,16,3,"rgba(0,0,0,.2)");R(x+1+k,y+8,14,6,"#4c4560");R(x+2+k,y+9,12,4,"#6f6788");
+    if(used){R(x+4,y+7,3,2,"#8a82a4");R(x+10,y+8,2,1,"#8a82a4")}
+    else{R(x+3+k,y+2,3,8,"#7ac8ff");R(x+3+k,y+2,1,8,"#d6f2ff");R(x+7+k,y-3,4,13,"#a99cff");R(x+8+k,y-3,1,13,"#e6e0ff");R(x+12+k,y+4,2,6,"#7ac8ff");
+      if(Math.floor(time*3+n.tx)%3===0){R(x+13,y-2,1,3,"#fff");R(x+12,y-1,3,1,"#fff")}}break}
   case"relic":R(x+1,y+2,14,13,"#a98a58");R(x+2,y+3,12,11,used?"#6a5236":"#c9a972");
     if(used){R(x+4,y+6,8,5,"#4a3924");R(x+10,y+1,6,4,"#b39463");R(x+11,y,4,2,"#c9a972")}
     else{for(let i=0;i<7;i++){R(x+5+i,y+5+i,2,1,"#8a4a30");R(x+10-i,y+5+i,2,1,"#8a4a30")}if(Math.floor(time*2.5+n.tx)%4===0){R(x+13,y,1,3,"#fff08a");R(x+12,y+1,3,1,"#fff08a")}}break;
@@ -2218,7 +2237,7 @@ const raidBossOf=r=>r&&r.boss&&r.boss.stage===r.st?r.boss:{stage:r&&r.st,hp:RAID
 const raidIsAttack=r=>!!r&&(r.phase? r.phase==="attack":!!NET.be&&NET.be.now()<r.t0);
 function raidBossHit(stage){
   const r=NET.raid;if(!r||!NET.ok||!NET.be||r.st!==stage||!isMem(r))return;
-  const damage=raidDifficulty(r).bossDamage;
+  const damage=raidDifficulty(r).bossDamage+gearBonus("atk");   // 검을 가졌으면 피해가 늘어난다. 정령 체력의 문턱(RAID_BOSS_GATE) 아래로는 내려가지 않는다.
   Promise.resolve(NET.be.transaction(`${raidPath()}/boss`,cur=>{
     if(!cur||cur.stage!==stage||cur.hp<=RAID_BOSS_GATE)return;
     return Object.assign({},cur,{hp:Math.max(RAID_BOSS_GATE,(cur.hp|0)-damage),hitAt:NET.be.now(),hitBy:NET.uid});
@@ -2267,6 +2286,7 @@ function btSpawnPos(i){   // i 번째 몬스터의 출현 위치(시드 고정).
 }
 const btSay=(t,s=2.4)=>{BT.banner=t;BT.bannerT=s};
 function btReset(raid){
+  BT.maxHp=3+(raid?gearBonus("hearts"):0);
   Object.assign(BT,{on:true,raidMode:!!raid,t:0,mons:[],bolts:[],fx:[],shots:[],haz:[],drops:[],kills:0,gi:0,hp:BT.maxHp,invul:0,roll:0,rollCd:0,atkCd:0,down:0,shake:0,flash:0,
    wave:0,wState:"break",wT:1.5,q:[],qi:0,spT:0,hzT:0,hzI:0,vlT:0,sol:0,gas:0,banner:"",bannerT:0,win:false,bossHits:0,stage:"",nj:0,nh:0,nv:0,capSol:0,capGas:0,dnAt:0,rvT:{},winOpen:false,np:0,sched:[],bands:[],cur:null,rec:false,pcol:null,nextIn:0,combat:false,pendingGas:[],gasFlushBusy:false,gasWritten:null,attackT:0,attackDir:0,bossAnimT:0,bossAnimKind:"",iceOn:false,iceBusy:false});
 }
@@ -2415,7 +2435,7 @@ function btRaidSync(){
   }
   if(!BT.raidMode||BT.rseq!==r.seq){
     btReset(true);BT.rseq=r.seq;BT.seed=(Math.abs(r.seq)%65536)|1;
-  toast("⚔ 레이드에 합류했어요. 솥 정령을 공격해 체력을 낮추고, 구르기로 패턴을 피하세요.",4200);
+  toast("⚔ 레이드에 합류했어요. 솥 정령을 공격해 체력을 낮추고, 구르기로 패턴을 피하세요."+(gearText()?"\n장비: "+gearText():""),4200);
   }
   if(BT.stage!==r.st){
      BT.stage=r.st;BT.nj=0;BT.nh=0;BT.nv=0;BT.np=0;BT.sched.length=0;BT.cur=null;BT.rec=false;BT.pcol=null;BT.nextIn=BT_PAT[r.st]?.first||0;BT.bossAnimT=0;BT.bossAnimKind="";
@@ -3788,7 +3808,8 @@ async function talkDaltonPlaza(){
 // 본섬 남쪽 선착장에서 배로 오가는 바깥 장면. 저장하면 본섬 선착장 위치(lastOut)가 남는다.
 // 광석은 본섬 재료와 같은 S.nodes 를 써서 바위마다 하루 한 번 캘 수 있고, 날이 바뀌면 다시 생긴다.
 const MIW=50,MIH=34;
-const MINE={built:false,tiles:new Uint8Array(MIW*MIH),solid:new Uint8Array(MIW*MIH),objs:[],inter:[],ground:null,gsp:null,spawn:[25*16,29*16+8]};
+const MINE={built:false,tiles:new Uint8Array(MIW*MIH),solid:new Uint8Array(MIW*MIH),objs:[],inter:[],ground:null,gsp:null,spawn:[25*16,29*16+8],hits:{}};
+const MINE_CRYSTAL=[[21,8],[28,7],[31,9]],CRYSTAL_HITS=4;
 const MINE_RELIC=[[15,24],[17,23],[17,25]];
 const MINE_ORE=[[17,10],[22,9],[28,9],[33,11],[15,14],[20,13],[26,12],[31,15],[36,14],[18,18],[29,19],[34,18]];
 const mtile=(x,y)=>x<0||y<0||x>=MIW||y>=MIH?0:MINE.tiles[y*MIW+x];
@@ -3812,6 +3833,13 @@ function buildMineOnce(){
   keep(22,20,27,31);keep(12,22,21,27);keep(20,24,23,24);keep(26,20,34,25);
   // 채석장 북쪽 절벽
   for(let x=13;x<=38;x++){let y=0;while(y<MIH&&Tl[idx(x,y)]!==T.PLAZA)y++;if(y<14)add({k:"mn",sub:"cliff",tx:x,ty:y,tw:1,th:1,sy:(y+1)*16})}
+  // 북쪽 절벽의 수정 동굴 입구와 별빛 광석 바위 3곳
+  add({k:"mn",sub:"cave",tx:24,ty:7,tw:3,th:1,sy:8*16+1});
+  MINE.inter.push({rx:24*16,ry:7*16,rw:48,rh:16,label:()=>"수정 동굴 입구 살펴보기",act:()=>msg("동굴 안쪽은 무너져 막혀 있다.\n입구 옆의 반짝이는 바위에서 별빛 광석(게임 속 광물)을 캘 수 있다.")});
+  MINE_CRYSTAL.forEach(([x,y],i)=>{
+    const n={id:"mine_star"+i,kind:"crystal",tx:x,ty:y,item:"starore",max:1};
+    add({k:"node",n,tx:x,ty:y,tw:1,th:1,sy:(y+1)*16});
+    MINE.inter.push({rx:x*16,ry:y*16,rw:16,rh:16,label:()=>(S.nodes[n.id]||0)>=n.max?"빈 수정 바위 (내일 다시)":`✨ 별빛 광석 캐기 (${MINE.hits[n.id]||0}/${CRYSTAL_HITS})`,act:()=>mineCrystal(n)})});
   // 철광석 바위
   MINE_ORE.forEach(([x,y],i)=>{
     const n={id:"mine_ore"+i,kind:"ore",tx:x,ty:y,item:"ironore",max:1};
@@ -3829,7 +3857,7 @@ function buildMineOnce(){
   add({k:"mn",sub:"cart",tx:28,ty:23,tw:2,th:1,sy:24*16});
   MINE.inter.push({rx:28*16,ry:23*16,rw:32,rh:16,label:()=>"광석 수레 보기",act:()=>msg(`낡은 광석 수레다.\n지금 가진 철광석: ${have("ironore")}개`)});
   add({k:"sign",tx:22,ty:25,tw:1,th:1,sy:26*16});
-  MINE.inter.push({rx:22*16,ry:25*16,rw:16,rh:16,label:()=>"안내판 읽기",act:()=>msg("⛏️ 채굴섬\n⬆ 채석장: 붉은 줄무늬 바위가 철광석이에요. 바위마다 하루 한 번 캘 수 있어요.\n⬅ 발굴터: 유물 지점 3곳, 하루마다 다시 생겨요.\n➡ 연구 천막: 유물의 연대를 재요.\n⬇ 선착장: 배를 타면 내 섬으로 돌아가요.")});
+  MINE.inter.push({rx:22*16,ry:25*16,rw:16,rh:16,label:()=>"안내판 읽기",act:()=>msg("⛏️ 채굴섬\n⬆ 채석장: 붉은 줄무늬 바위가 철광석이에요. 바위마다 하루 한 번 캘 수 있어요.\n⬆ 채석장 북쪽: 수정 동굴 입구의 별빛 광석은 여러 번 두드려야 해요.\n⬅ 발굴터: 유물 지점 3곳, 하루마다 다시 생겨요.\n➡ 연구 천막: 유물의 연대를 재요.\n⬇ 선착장: 배를 타면 내 섬으로 돌아가요.")});
   add({k:"plz",sub:"boat",tx:24,ty:32,tw:2,th:1,sy:33*16},false);
   MINE.inter.push({rx:24*16,ry:32*16,rw:32,rh:16,label:()=>"⛵ 배 타고 내 섬으로 돌아가기",act:()=>askLeaveMine()});
   // 나무·바위·풀(장식)
@@ -3875,6 +3903,11 @@ function drawMineObj(o){
     R(x+2+h%5,y-top+10,6,5,"#857a6c");R(x+8+h%4,y+3,5,6,"#7d7265");R(x+1,y+6,5,4,"#928675");R(x+(h>>>4)%12,y-top+9,1,9,"#4f463e");
     if(h%5===0){R(x+9,y+1,3,2,"#b5522f");R(x+11,y+3,2,1,"#d9784a")}
     R(x,y+14,16,2,"#4f463e");R(x,y+16,16,2,"rgba(0,0,0,.18)");
+  }else if(o.sub==="cave"){
+    R(x-4,y-22,56,38,"#6f655a");R(x-4,y-22,56,7,"#a99d8a");R(x-1,y-21,50,2,"#cfc4b0");
+    R(x+10,y-8,28,24,"#2a2434");R(x+13,y-12,22,4,"#2a2434");R(x+18,y-14,12,2,"#2a2434");
+    R(x+14,y+2,2,8,"#7ac8ff");R(x+32,y-4,2,7,"#a99cff");R(x+22,y+6,2,4,"#a99cff");R(x+8,y-8,2,24,"#4f463e");R(x+38,y-8,2,24,"#4f463e");
+    R(x-4,y+16,56,2,"rgba(0,0,0,.18)");labels.push([x+24,y-22,"수정 동굴"]);
   }else if(o.sub==="post"){
     R(x+6,y+3,4,11,"#8a5a34");R(x+6,y+3,4,2,"#d4a066");R(x+7,y+6,2,2,"#e86a6a");R(x+5,y+13,6,2,"rgba(0,0,0,.2)");
     if(o.name)labels.push([x+56,y-8,o.name]);
@@ -3970,6 +4003,13 @@ function winDating(){
     const row=el("div","row");for(const d of[-100,-5,5,100]){const bt=el("button","btn sm",(d>0?"+":"−")+Math.abs(d));bt.onclick=()=>set(DATE.guess+d);row.append(bt)}
     go.onclick=dateSubmit;const line=el("div","");line.append(val);b.append(c,sl,line,row,go);set(DATE.guess);
   },620);
+}
+// 별빛 광석은 여러 번 두드려야 나온다. 두드린 횟수는 저장하지 않는다(다시 접속하면 처음부터).
+function mineCrystal(n){
+  if((S.nodes[n.id]||0)>=n.max){useNode(n);return}
+  const h=(MINE.hits[n.id]||0)+1;shakeT[n.id]=.25;
+  if(h<CRYSTAL_HITS){MINE.hits[n.id]=h;floaters.push({x:n.tx*16+8,y:n.ty*16,t:`⛏️ ${h}/${CRYSTAL_HITS}`,a:0});return}
+  delete MINE.hits[n.id];useNode(n);save();
 }
 async function askMine(){
   if(!S.unlock.workshop){msg("낡은 배가 묶여 있다.\n돌턴의 두 번째 퀘스트를 완료하면(공방 해금) 탈 수 있어요.");return}
