@@ -1868,6 +1868,8 @@ function render3dIsland(){
   if(scene==="out")for(const b of BLD){const[sx,sy]=VIEW3D.project((b.tx+2.5)*16,(b.ty+3)*16,2.9);if(Math.hypot((b.tx+2.5)*16-P.x,(b.ty+3)*16-P.y)<190)name(sx,sy,b.name,"#fff7d6")}
   if(scene==="out"&&Math.hypot(P.x-D.x,P.y-D.y)<110){const[sx,sy]=VIEW3D.project(D.x,D.y,2.1);name(sx,sy,"돌턴 박사","#c8e8ff")}
   if(scene==="shop"){const[sx,sy]=VIEW3D.project(KEEPER.x,KEEPER.y,2);name(sx,sy,"아보가드로","#ffe8b0")}
+  if(scene==="mine")for(const o of MINE.objs){const L=o.sub==="cave"?["수정 동굴",1.5,0,3.15]:o.sub==="tent"?["연구 천막",1.5,1,3]:o.sub==="post"&&o.name?[o.name,3.5,2,1.4]:null;if(!L)continue;
+    const x=(o.tx+L[1])*16,y=(o.ty+L[2])*16;if(Math.hypot(x-P.x,y-P.y)<170){const[sx,sy]=VIEW3D.project(x,y,L[3]);name(sx,sy,L[0],"#fff7d6")}}
   if(scene==="plaza"){
     const who=(x,y,n)=>{const[sx,sy]=VIEW3D.project(x,y,2.05);name(sx,sy,n,"#fff7d6")},emo=(x,y,e)=>{const[sx,sy]=VIEW3D.project(x,y,2.7);drawEmote(sx,sy,e)};
     {const[sx,sy]=VIEW3D.project(27*16+8,21*16+12,2.1);name(sx,sy,DN,"#c8e8ff")}
@@ -1880,7 +1882,7 @@ function render3dIsland(){
     if(NET.raid&&NET.ok&&actRaid(NET.raid)&&RD.danger>.55){const a=(RD.danger-.55)/.45*.28*(REDUCE?.6:.5+.5*Math.sin(time*4));for(let i=0;i<4;i++){const b=i*15;ctx.fillStyle=`rgba(255,40,30,${(a*(1-i*.22)).toFixed(3)})`;ctx.fillRect(0,b,960,15);ctx.fillRect(0,585-b,960,15);ctx.fillRect(b,0,15,600);ctx.fillRect(945-b,0,15,600)}}
     if(RD.flash>0&&!REDUCE){const f=RD.flash/.9,c={p1:"120,210,240",p2:"255,150,70",p3:"180,140,255",won:"150,240,160",lost:"90,90,100"}[RD.flashSt]||"255,255,255";ctx.fillStyle=`rgba(${c},${(f*f*.35).toFixed(3)})`;ctx.fillRect(0,0,960,600)}
   }
-  if(target&&!busy()&&!(scene==="plaza"&&BT.on&&BT.raidMode&&BT.combat)){const t=target,open=scene==="out"||scene==="plaza",[sx,sy]=VIEW3D.project(t.rx+t.rw/2,t.ry+(open?t.rh/2:t.rh),t.rh>32?3.9:1.9);drawPrompt(sx,sy,t)}
+  if(target&&!busy()&&!(scene==="plaza"&&BT.on&&BT.raidMode&&BT.combat)){const t=target,open=isOpen(scene),[sx,sy]=VIEW3D.project(t.rx+t.rw/2,t.ry+(open?t.rh/2:t.rh),t.rh>32?3.9:1.9);drawPrompt(sx,sy,t)}
   for(const f of floaters){const[sx,sy]=VIEW3D.project(f.x,f.y+26,2+f.a);ctx.globalAlpha=1-f.a;name(sx,sy,f.t,"#fff7d6");ctx.globalAlpha=1}
   if(fade.a>0){ctx.fillStyle=`rgba(20,16,24,${fade.a})`;ctx.fillRect(0,0,960,600)}
 }
