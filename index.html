@@ -447,7 +447,9 @@ let saveWarned=false;
 function save(){try{const out=scene==="out"?[P.x,P.y]:lastOut;localStorage.setItem(SAVE,JSON.stringify({S,px:out[0],py:out[1],dx:D.x,dy:D.y}));return true}catch(e){
   if(!saveWarned){saveWarned=true;toast("⚠️ 이 환경에서는 저장이 막혀 있어요. 파일을 크롬·엣지에서 직접 열면 저장돼요.",5000)}return false}}
 let lastOut=[0,0];
-function loadSave(){try{const j=JSON.parse(localStorage.getItem(SAVE));if(!j)return false;S=Object.assign(newState(),j.S);if(!Number.isFinite(S.coins))S.coins=0;if(!Number.isFinite(S.food))S.food=100;S.food=Math.min(100,Math.max(0,S.food));S.relics=Array.isArray(S.relics)?S.relics.filter(r=>r&&RELICS[r.k]&&(!RELICS[r.k].org||(r.pct>0&&r.pct<100))).slice(0,RELIC_MAX):[];P.x=j.px;P.y=j.py;D.x=j.dx;D.y=j.dy;return true}catch(e){return false}}
+// 선착장이 생기고 재료 지점이 옮겨진 뒤, 예전 저장에서 그 자리에 놓았던 장식은 보관함으로 돌려준다.
+function reclaimDecor(){S.placed=(Array.isArray(S.placed)?S.placed:[]).filter(p=>{if(!OUT.onDock(p.tx,p.ty)&&!OUT.nodes.some(n=>n.tx===p.tx&&n.ty===p.ty))return true;S.inv[p.id]=have(p.id)+1;return false})}
+function loadSave(){try{const j=JSON.parse(localStorage.getItem(SAVE));if(!j)return false;S=Object.assign(newState(),j.S);if(!Number.isFinite(S.coins))S.coins=0;if(!Number.isFinite(S.food))S.food=100;S.food=Math.min(100,Math.max(0,S.food));reclaimDecor();S.relics=Array.isArray(S.relics)?S.relics.filter(r=>r&&RELICS[r.k]&&(!RELICS[r.k].org||(r.pct>0&&r.pct<100))).slice(0,RELIC_MAX):[];P.x=j.px;P.y=j.py;D.x=j.dx;D.y=j.dy;return true}catch(e){return false}}
 function give(id,n=1){S.inv[id]=have(id)+n;if(scene&&started)floaters.push({x:P.x,y:P.y-26,t:`+${n} ${ITEMS[id].e} ${ITEMS[id].n}`,a:0})}
 function take(id,n=1){S.inv[id]=have(id)-n;if(S.inv[id]<=0)delete S.inv[id]}
 
@@ -892,7 +894,7 @@ function buildOut(){
      const o=OUT.objs.find(o=>o.n===n),it=OUT.inter.find(i=>i.rx===n.tx*16&&i.ry===n.ty*16);
      OUT.occ[ti(n.tx,n.ty)]=0;OUT.occ[ti(nx,n.ty)]=1;n.tx=o.tx=nx;if(it)it.rx=nx*16}
    for(let x=x0;x<=x0+1;x++)for(let y=top;y<=end;y++){set(x,y,T.DECK);OUT.res[ti(x,y)]=1}
-   occ(x0,end+1,2,1);OUT.dock=[x0*16+16,end*16+4];
+   occ(x0,end+1,2,1);OUT.dock=[x0*16+16,end*16+4];OUT.onDock=(tx,ty)=>tx>=x0&&tx<=x0+1&&ty>=top&&ty<=end;
    add({k:"plz",sub:"boat",tx:x0,ty:end+1,tw:2,th:1,sy:(end+2)*16},x0*16,(end+1)*16,32,16,()=>S.unlock.workshop?"⛵ 배 타고 채굴섬 가기":"🔒 낡은 배 (아직 못 타요)",()=>askMine());}
   OUT.objs.sort((a,b)=>a.sy-b.sy);
 }
@@ -1126,7 +1128,7 @@ function winHeatPack(){
 function pickDeco(p){S.placed=S.placed.filter(q=>q!==p);give(p.id,1)}
 function placeDeco(id){
   const tx=Math.floor(P.x/16)+DV[P.dir][0],ty=Math.floor((P.y-4)/16)+DV[P.dir][1],t=tileAt(tx,ty);
-  const ok=scene==="out"&&[T.GRASS,T.SAND,T.PATH,T.SNOW,T.PLAZA,T.DECK].includes(t)&&!OUT.solid[ti(tx,ty)]&&!OUT.occ[ti(tx,ty)]&&!S.placed.some(p=>p.tx===tx&&p.ty===ty)&&!OUT.doors.some(d=>d.tx===tx&&(d.ty===ty||d.ty+1===ty));
+  const ok=scene==="out"&&[T.GRASS,T.SAND,T.PATH,T.SNOW,T.PLAZA,T.DECK].includes(t)&&!OUT.solid[ti(tx,ty)]&&!OUT.occ[ti(tx,ty)]&&!OUT.onDock(tx,ty)&&!S.placed.some(p=>p.tx===tx&&p.ty===ty)&&!OUT.doors.some(d=>d.tx===tx&&(d.ty===ty||d.ty+1===ty));
   if(!ok){toast("여기엔 놓을 수 없어요. 바깥의 빈 땅을 바라보고 시도해 보세요.");return false}
   take(id,1);S.placed.push({id,tx,ty});toast(`${ITEMS[id].n}을(를) 놓았다!`);return true;
 }
@@ -2240,10 +2242,12 @@ const raidIsAttack=r=>!!r&&(r.phase? r.phase==="attack":!!NET.be&&NET.be.now()<r
 function raidBossHit(stage){
   const r=NET.raid;if(!r||!NET.ok||!NET.be||r.st!==stage||!isMem(r))return;
   const damage=raidDifficulty(r).bossDamage+gearBonus("atk");   // 검을 가졌으면 피해가 늘어난다. 정령 체력의 문턱(RAID_BOSS_GATE) 아래로는 내려가지 않는다.
+  const base=raidDifficulty(r).bossDamage;let dealt=0;
   Promise.resolve(NET.be.transaction(`${raidPath()}/boss`,cur=>{
     if(!cur||cur.stage!==stage||cur.hp<=RAID_BOSS_GATE)return;
-    return Object.assign({},cur,{hp:Math.max(RAID_BOSS_GATE,(cur.hp|0)-damage),hitAt:NET.be.now(),hitBy:NET.uid});
-  })).then(tx=>{if(tx.committed){BT.bossHits++;const hp=tx.snapshot&&tx.snapshot.hp;BT.fx.push({x:BT_GOLEM[0],y:BT_GOLEM[1]-18,t:0,txt:hp<=RAID_BOSS_GATE?"진정 문턱!":"-"+damage,col:"#ffe08a"})}})
+    const next=Math.max(RAID_BOSS_GATE,(cur.hp|0)-damage);dealt=(cur.hp|0)-next;
+    return Object.assign({},cur,{hp:next,hitAt:NET.be.now(),hitBy:NET.uid});
+  })).then(tx=>{if(tx.committed){BT.bossHits+=dealt/base;const hp=tx.snapshot&&tx.snapshot.hp;BT.fx.push({x:BT_GOLEM[0],y:BT_GOLEM[1]-18,t:0,txt:hp<=RAID_BOSS_GATE?"진정 문턱!":"-"+damage,col:"#ffe08a"})}})
     .catch(e=>console.warn("레이드 정령 체력 반영 실패:",e));
 }
 const BT_KIND={s:{hp:3,spd:30,r:6,name:"slime"},w:{hp:1,spd:62,r:4,name:"wisp"},e:{hp:9,spd:24,r:9,name:"elite"}};
@@ -3366,7 +3370,7 @@ function raidOnState(r){
       if(r.st==="won"&&okR&&S.flags.raidSeq!==r.seq){
         S.flags.raidSeq=r.seq;S.flags.raidAt=NET.be.now();
         if(!Number.isFinite(S.coins))S.coins=0;
-        const N=r.N,base=60+20*N,first=(S.flags.raidWins|0)===0?RAID_FIRST_BONUS:0,k=raidTodayCount(),mult=raidMult(k),cK=BT.rseq===r.seq?BT.kills:0,cH=BT.rseq===r.seq?BT.bossHits:0,combat=Math.round(Math.min(BT_BONUS_CAP,Math.floor((cK+cH)/BT_BONUS_PER))*mult),gain=Math.round(base*mult)+first+combat;   // 전투 보너스: (몬스터 처치 + 정령 타격) 4번당 1코인(최대 20), 반복 보상과 같이 줄어든다
+        const N=r.N,base=60+20*N,first=(S.flags.raidWins|0)===0?RAID_FIRST_BONUS:0,k=raidTodayCount(),mult=raidMult(k),cK=BT.rseq===r.seq?BT.kills:0,cH=BT.rseq===r.seq?Math.round(BT.bossHits):0,combat=Math.round(Math.min(BT_BONUS_CAP,Math.floor((cK+cH)/BT_BONUS_PER))*mult),gain=Math.round(base*mult)+first+combat;   // 전투 보너스: (몬스터 처치 + 정령 타격) 4번당 1코인(최대 20), 반복 보상과 같이 줄어든다
         const secs=r.start?Math.max(1,Math.round((r.t0-r.start)/1000)):0,key="n"+N,best=S.flags.raidBest||{},prev=best[key]||0,newBest=secs>0&&(!prev||secs<prev);
         S.coins+=gain;S.flags.raidWins=(S.flags.raidWins|0)+1;S.flags.raidDay=raidDayKey();S.flags.raidToday=k+1;
         if(newBest)S.flags.raidBest=Object.assign({},best,{[key]:secs});
