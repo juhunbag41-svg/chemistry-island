@@ -2308,7 +2308,7 @@ const btRaidBase=()=>`${raidPath()}/bt`;
 function btHurt(amt){
   if(BT.invul>0||BT.roll>0||BT.down>0)return false;
   if(BT.raidMode&&curWin&&curWin.raid&&!BT.combat)return false;   // 문제 풀이 중 장치 창만 안전하다. 공격 구간은 다른 창으로 피할 수 없다.
-  BT.hp=Math.max(0,BT.hp-amt);BT.invul=BT_CFG.hurtInvul;BT.shake=.18;BT.flash=.25;
+  BT.hp=Math.max(0,BT.hp-amt);BT.invul=BT_CFG.hurtInvul;BT.shake=.18;BT.flash=.25;btSaveHp();
   BT.fx.push({x:P.x,y:P.y-18,t:0,txt:"-"+amt,col:"#ff5a4a"});
   if(BT.hp<=0){
     const solo=BT.raidMode?liveMem(NET.raid||{}).length<=1:true;BT.down=solo?BT_CFG.downT:BT_CFG.downT*2;P.moving=false;
@@ -2317,8 +2317,15 @@ function btHurt(amt){
   }
   return true;
 }
+// 레이드 하트는 저장 데이터(flags.raidHp)에 레이드 번호와 함께 남긴다. 광장에서 나갔다 다시 들어와도 가득 차지 않는다.
+function btSaveHp(){if(!BT.raidMode)return;S.flags.raidHp={seq:BT.rseq,hp:BT.hp};save()}
+function btRestoreHp(r){
+  const h=S.flags.raidHp;if(!h||h.seq!==r.seq||!Number.isFinite(h.hp))return;
+  BT.hp=clamp(Math.round(h.hp),0,BT.maxHp);
+  if(BT.hp<=0){BT.down=liveMem(r).length<=1?BT_CFG.downT:BT_CFG.downT*2;BT.dnAt=NET.be.now();NET.be.set(`${btRaidBase()}/dn/${NET.uid}`,BT.dnAt)}
+}
 function btStandUp(msg){
-  BT.hp=2;BT.invul=2;BT.down=0;BT.fx.push({x:P.x,y:P.y-26,t:0,txt:msg||"다시 일어났다!",col:"#8ee08e"});
+  BT.hp=2;BT.invul=2;BT.down=0;btSaveHp();BT.fx.push({x:P.x,y:P.y-26,t:0,txt:msg||"다시 일어났다!",col:"#8ee08e"});
   if(BT.raidMode&&NET.ok)NET.be.remove(`${btRaidBase()}/dn/${NET.uid}`);
 }
 function btRoll(){
@@ -2378,7 +2385,7 @@ function btEat(){
   if(!id){toast("회복할 음식이 없어요. 설탕 용액(요리방 실험대)이나 따뜻한 전투 식량(발열 팩 조리대)을 준비해요.",3600);return}
   const u=raidUse(r),gain=Math.min(FOOD_HEAL[id],BT.maxHp-BT.hp);
   S.flags.raidUse={seq:r.seq,food:u.food+1,at:NET.be.now()};
-  take(id,1);BT.hp+=gain;S.food=Math.min(100,S.food+FOOD[id]);save();updateHud();
+  take(id,1);BT.hp+=gain;S.food=Math.min(100,S.food+FOOD[id]);btSaveHp();updateHud();
   BT.fx.push({x:P.x,y:P.y-26,t:0,txt:`${ITEMS[id].e} ♥+${gain}`,col:"#8ee08e"});
   toast(`${ITEMS[id].e} ${ITEMS[id].n}으로 회복했어요. (남은 횟수 ${HEAL_MAX-u.food-1})`);
 }
@@ -2409,11 +2416,11 @@ function btIceBomb(){
   if(iceUses(r).length>=ICE_MAX){toast(`이번 레이드에서는 팀이 얼음 폭탄을 ${ICE_MAX}번 모두 썼어요.`);return}
   if(Math.hypot(BT_GOLEM[0]-P.x,BT_GOLEM[1]-P.y)>=BT_CFG.bossRange){toast("솥 정령에게 더 가까이 가서 던지세요.");return}
   BT.iceBusy=true;
-  Promise.resolve(NET.be.transaction(raidPath(),cur=>{
-    if(!cur||cur.seq!==seq||!actRaid(cur))return;
-    const ice=Object.assign({},cur.ice||{}),n=Object.keys(ice).length,now=NET.be.now();
+  Promise.resolve(NET.be.transaction(`${raidPath()}/ice`,cur=>{
+    if(!NET.raid||NET.raid.seq!==seq||!actRaid(NET.raid))return;
+    const ice=Object.assign({},cur||{}),n=Object.keys(ice).length,now=NET.be.now();
     if(n>=ICE_MAX||Object.values(ice).some(t=>now<t+ICE_MS))return;
-    ice["k"+n]=now;return Object.assign({},cur,{ice});
+    ice["k"+n]=now;return ice;
   })).then(tx=>{
     if(!tx.committed){toast("지금은 던질 수 없었어요. 폭탄은 그대로 있어요.");return}
     take("icebomb",1);save();
@@ -2440,7 +2447,7 @@ function btRaidSync(){
     return false;
   }
   if(!BT.raidMode||BT.rseq!==r.seq){
-    btReset(true);BT.rseq=r.seq;BT.seed=(Math.abs(r.seq)%65536)|1;
+    btReset(true);BT.rseq=r.seq;BT.seed=(Math.abs(r.seq)%65536)|1;btRestoreHp(r);
   toast("⚔ 레이드에 합류했어요. 솥 정령을 공격해 체력을 낮추고, 구르기로 패턴을 피하세요."+(gearText()?"\n장비: "+gearText():""),4200);
   }
   if(BT.stage!==r.st){
