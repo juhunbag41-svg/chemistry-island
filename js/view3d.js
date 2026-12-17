@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {makeBattle3} from "./battle3d.js";
+import {makeGolem} from "./golem3d.js";
 
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(960,600,false);
@@ -252,19 +253,12 @@ function buildPlaza3(){
   // 배
   const boat=group(25,-.38,32.6,plzScene);part(boat,BOX,"#a8743f",[0,.16,0],[1.9,.34,.8]);part(boat,BOX,"#d9a56a",[0,.35,0],[2,.08,.9]);part(boat,CYL,"#6a4424",[0,1,0],[.05,1.3,.05]);part(boat,BOX,"#fff4d2",[.34,1.25,0],[.62,.62,.05]);part(boat,BOX,"#e86a6a",[.34,1.5,0],[.63,.14,.06]);
   // 솥 골렘
-  const golem=group(24,0,12.5,plzScene),pot=group(0,0,0,golem),body=new THREE.MeshLambertMaterial({color:"#5a6478"});
-  for(const x of[-1,1])part(pot,SPH,"#3c4356",[x*.95,.24,.5],[.5,.28,.62]);
-  part(pot,new THREE.CylinderGeometry(1.55,1.2,1.7,20),body,[0,1.2,0]);part(pot,new THREE.TorusGeometry(1.55,.17,10,24),"#8a93a8",[0,2.05,0]).rotation.x=Math.PI/2;
-  const lid=group(0,2.12,0,pot);part(lid,new THREE.SphereGeometry(1,20,10,0,6.283,0,Math.PI/2),"#707a90",[0,0,0],[1.42,.62,1.42]);part(lid,SPH,"#e8c84a",[0,.74,0],[.24,.22,.24]);
-  const arms=[-1,1].map(s=>{const a=group(s*1.6,1.45,0,pot);part(a,SPH,body,[s*.28,-.2,.1],[.34,.52,.34]);part(a,SPH,"#8a93a8",[s*.42,-.68,.16],[.34,.32,.34]);return a});
-  const eyeMat=new THREE.MeshBasicMaterial({color:"#ffd84a"}),open=group(0,0,0,pot),shut=group(0,0,0,pot);
-  for(const x of[-.5,.5]){part(open,SPH,eyeMat,[x,1.45,1.36],[.22,.24,.12],false);part(open,SPH,"#20252f",[x,1.43,1.47],[.09,.11,.05],false);part(shut,BOX,"#20252f",[x,1.43,1.46],[.38,.07,.06],false)}
-  part(pot,BOX,"#20252f",[0,.92,1.31],[.62,.13,.1],false);
+  const golem=group(24,0,12.5,plzScene),pot=group(0,0,0,golem),{lid,arms,open,shut,eyeMat,body,needle,wheel}=makeGolem(pot,renderer);
   const fire=[...Array(9)].map((_,i)=>{const a=i/9*6.283,f=part(golem,CONE,M("#ff8a3a",{emissive:"#a83a10"}),[Math.cos(a)*1.62,.2,Math.sin(a)*1.2],[.2,.42,.2],false);return f});
   const steamMat=new THREE.MeshLambertMaterial({color:"#ffffff",transparent:true,opacity:.7,emissive:"#777777"});
   const steam=[...Array(10)].map(()=>part(golem,BALL,steamMat,[0,3,0],[.2,.2,.2],false));
   const doc=person3({top:"#3a5aa0",bottom:"#3a3a48",skin:"#f6d5b5",hair:"#d8d8e0",coat:1,hat:1});plzScene.add(doc.g);
-  return{golem,pot,lid,arms,open,shut,fire,steam,steamMat,eyeMat,body,boat,flags:flagList,doc};
+  return{golem,pot,lid,arms,open,shut,fire,steam,steamMat,eyeMat,body,needle,wheel,boat,flags:flagList,doc};
 }
 // 다른 참가자: 접속·퇴장에 맞춰 모형을 만들고 지운다. 이름표·이모티콘은 index.html 이 2D 캔버스에 그린다.
 const peers=new Map(),SHARED=new Set([BOX,BALL,SPH,CYL,CONE,PYR,ROCK]);
@@ -287,10 +281,12 @@ function drawPlaza(dt){
   g.pot.scale.set(1,1+Math.sin(T3*beat)*.018,1);g.lid.position.y=2.12+(lobby?Math.max(0,Math.sin(T3*9))*.14:0);
   g.arms.forEach((a,i)=>a.rotation.z=(i?1:-1)*(won?-.1:Math.sin(T3*beat)*.12+(lobby?.25:0)));
   g.open.visible=!won&&!lost;g.shut.visible=won||lost;
-  g.eyeMat.color.set(lobby?"#ff8a3a":"#ffd84a");g.body.color.set(won?"#6f9a8a":lost?"#46464e":"#5a6478");
+  g.eyeMat.color.set(lobby?"#ff8a3a":"#ffd84a");g.body.color.set(won?"#a8d8bc":lost?"#74747e":"#ffffff");
+  // 압력계 바늘은 레이드 위험도를 따라 움직이고, 뒤의 바퀴는 위험할수록 빨리 돈다
+  {const d=st==="p1"||st==="p2"||st==="p3"?RD.danger:0;g.needle.rotation.z=2.2-d*4.2+Math.sin(T3*11)*.04*(d+.3);g.wheel.rotation.z=T3*(.4+d*5)}
   g.fire.forEach((f,i)=>{f.visible=!won&&!lost;f.scale.y=(lobby?.62:.4)+Math.sin(T3*9+i*2)*.09});
   g.steamMat.color.set(won?"#a8ffb8":lobby?"#ffe08a":"#ffffff");
-  g.steam.forEach((s,i)=>{const p=(T3*(lobby?.9:.45)+i/10)%1,sz=.12+p*.34;s.visible=!lost;s.position.set(((i*37)%17-8)*.1+Math.sin(T3*2+i)*.14,2.9+p*2.3,((i*23)%11-5)*.1);s.scale.setScalar(sz*(1-p*p))});
+  g.steam.forEach((s,i)=>{const p=(T3*(lobby?.9:.45)+i/10)%1,sz=.12+p*.34;s.visible=!lost;s.position.set(((i*37)%17-8)*.1+Math.sin(T3*2+i)*.14,3.75+p*2.3,((i*23)%11-5)*.1);s.scale.setScalar(sz*(1-p*p))});
   g.boat.position.y=-.38+Math.sin(T3*1.6)*.05;g.flags.forEach((f,i)=>f.rotation.y=Math.sin(T3*3+i)*.35);
   battle.update(g,st,T3);
   light(plzScene,plzHemi,plzSun);follow(dt,plzSun);
