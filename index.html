@@ -191,6 +191,14 @@
   #food i{display:block;width:56px;height:9px;border-radius:6px;background:#e8d9b8;overflow:hidden}
   #food u{display:block;height:100%;background:#6cc070;text-decoration:none}
   #food.low u{background:#e0663f}
+  #temp{left:122px;top:46px;display:none;align-items:center;gap:6px}
+  #temp i{display:block;width:56px;height:9px;border-radius:6px;background:#dbe6ea;overflow:hidden}
+  #temp u{display:block;height:100%;background:#e8843f;text-decoration:none}
+  #temp.cold u{background:#4a9ee0}
+  #temp.freeze u{background:#2f62c8}
+  #temp button{font:inherit;font-size:12px;cursor:pointer;border:2px solid #9b6b43;border-radius:8px;background:#fff0c8;color:#4a3326;padding:1px 6px;pointer-events:auto}
+  #temp button.dis{opacity:.45}
+  .mob #temp{left:max(8px,env(safe-area-inset-left));top:calc(max(6px,env(safe-area-inset-top)) + 36px)}
   .inplaza.btmode #food,.inplaza.btraid #food{display:none!important}   /* 전투 중에는 달리지 않고, 위쪽 레이드 안내와 겹치지 않게 감춘다 */
 </style>
 </head>
@@ -199,6 +207,7 @@
   <canvas id="cv" width="960" height="600"></canvas>
   <div id="coin" class="pill">🪙 0</div>
   <div id="clock" class="pill">1일차 오전 8:00</div>
+  <div id="temp" class="pill" title="체온: 얼음섬에서 내려가요. 손난로를 쓰면 잠시 지켜져요"><span>🌡️</span><i><u></u></i><b></b><button type="button" id="bWarm"></button></div>
   <div id="food" class="pill" title="배부름: 달리면 줄고, 음식을 먹거나 자면 차요"><span>🍚</span><i><u></u></i><b></b></div>
   <div id="track" class="pill"></div>
   <div id="netpill" class="pill"></div>
@@ -296,6 +305,7 @@ const ITEMS={
  pot:{n:"꽃 화분",e:"🪴",p:25,deco:1,d:"섬에 놓을 수 있는 꾸미기 아이템."},
  bench:{n:"나무 벤치",e:"🪑",p:20,deco:1,d:"섬에 놓을 수 있는 꾸미기 아이템."},
  saltlamp:{n:"소금 램프",e:"🏮",p:45,deco:1,d:"소금 결정으로 만든 따뜻한 램프. 꾸미기 아이템."},
+ handwarmer:{n:"손난로",e:"♨️",p:25,warm:1,d:"철 가루와 소금을 넣은 주머니. 흔들면 철이 산소와 만나 산화하면서 열을 낸다. 얼음섬에서 쓰면 체온 +30, 60초 동안 체온이 내려가지 않는다."},
  deicer:{n:"제설제",e:"🧴",p:18,d:"소금을 곱게 빻아 담은 제설제. 소금이 눈에 녹아들면 어는점이 내려가 영하에서도 녹는다. 얼음섬 입구의 눈더미를 녹일 때 쓴다."},
  icebomb:{n:"얼음 폭탄",e:"💣",p:20,d:"얼음을 병에 눌러 담은 폭탄. 얼음이 녹으며 열을 빼앗는다. 레이드에서 솥 정령에게 던지면(G) 정령과 제한 시간이 10초 멈춘다(시간 정지는 게임 속 설정)."}
 };
@@ -312,6 +322,7 @@ const RECIPES=[
  {id:"pot",out:"pot",need:{stick:2,flower:2},d:"꽃으로 화분을 꾸민다."},
  {id:"bench",out:"bench",need:{stick:4},d:"나뭇가지를 엮어 벤치를 만든다."},
  {id:"saltlamp",out:"saltlamp",need:{bottle:1,salt:3},d:"소금 결정을 유리병에 담아 램프를 만든다."},
+ {id:"handwarmer",out:"handwarmer",need:{iron:1,salt:1},always:1,d:"철을 곱게 갈아 소금과 함께 주머니에 담는다. 얼음섬에서 체온을 지킨다."},
  {id:"deicer",out:"deicer",need:{salt:5},always:1,d:"소금 5개를 빻아 만든다. 얼음섬 입구의 눈더미를 녹인다."},
  {id:"icebomb",out:"icebomb",need:{ice:3,bottle:1},always:1,d:"얼음 연못의 얼음을 병에 눌러 담는다. 레이드에서 솥 정령을 잠시 식혀 멈춘다."}
 ];
@@ -324,6 +335,7 @@ const CONCEPTS={
  partial:{t:"돌턴의 부분 압력 법칙",x:"혼합 기체의 전체 압력은 각 기체 부분 압력의 합이다. 각 기체의 부분 압력은 몰분율 × 전체 압력이다."},
  hbond:{t:"수소 결합과 얼음",x:"물 분자 사이의 수소 결합 때문에 얼음은 빈 공간이 많은 육각 구조를 이룬다. 그래서 얼음의 밀도가 물보다 작아 물에 뜬다."},
  tension:{t:"표면 장력",x:"물 분자 사이 인력(수소 결합) 때문에 물 표면은 팽팽한 막처럼 행동한다. 가벼운 소금쟁이는 이 표면 장력 덕에 물 위에 머문다."},
+ oxidation:{t:"철의 산화와 발열",x:"철이 산소와 만나 녹스는 반응(산화)은 열을 내는 발열 반응이다. 손난로는 철을 가루로 만들어 공기와 닿는 면적을 넓히고, 소금물로 반응을 빠르게 해 짧은 시간에 따뜻해진다."},
  freezing:{t:"어는점 내림",x:"물에 다른 물질이 녹으면 순수한 물(0 °C)보다 낮은 온도에서 언다. 그래서 눈에 소금을 뿌리면 영하에서도 녹는다. 소금(NaCl)은 Na⁺·Cl⁻ 두 입자로 나뉘어 효과가 크다. 다만 아주 추우면(약 −21 °C 아래) 소금으로는 녹지 않는다."},
  halflife:{t:"반감기와 연대 측정",x:"방사성 탄소(C-14)는 약 5730년마다 절반으로 줄어든다. 생물은 죽은 뒤 C-14를 새로 받아들이지 않으므로, 남은 비율로 나무·뼈·천 같은 유물의 연대를 알 수 있다. t = 5730 × log₂(100 ÷ 남은 %). 금속이나 돌에는 이 방법을 쓸 수 없다."}
 };
@@ -974,6 +986,25 @@ function eatFood(id){
   if(!FOOD[id]||!have(id)||S.food>=100)return false;
   take(id,1);S.food=Math.min(100,S.food+FOOD[id]);toast(`${ITEMS[id].e} ${ITEMS[id].n}을(를) 먹었어요. 배부름 ${Math.ceil(S.food)}`);updateHud();return true;
 }
+// ----- 체온(얼음섬) -----
+// 얼음섬에 있는 동안만 줄고, 섬에 다시 오면 100 에서 시작한다(돌아가면 몸이 녹는다). 저장하지 않는다.
+const WARM={drain:.5,heal:30,time:60,cool:50,freeze:25};
+let temp=100,warmT=0,coldStep=0;
+const coldMul=()=>scene!=="ice"?1:temp<=WARM.freeze?.7:temp<=WARM.cool?.85:1;
+function updateTemp(dt){
+  if(warmT>0){warmT=Math.max(0,warmT-dt);return}
+  temp=Math.max(0,temp-WARM.drain*dt);
+  const step=temp<=0?3:temp<=WARM.freeze?2:temp<=WARM.cool?1:0;
+  if(step>coldStep)toast(["🥶 쌀쌀해졌어요. 걸음이 느려져요.\n손난로를 쓰면(F) 체온을 지킬 수 있어요.","🥶 몸이 꽁꽁 얼고 있어요! 걸음이 많이 느려졌어요.","❄️ 체온이 바닥났어요. 손난로를 쓰거나 배를 타고 돌아가 몸을 녹이세요."][step-1],4600);
+  coldStep=step;
+}
+function useWarmer(){
+  if(!have("handwarmer")){toast("손난로가 없어요. 공방 제작대에서 철 1 + 소금 1로 만들어요.",3200);return false}
+  if(scene!=="ice"){toast("손난로는 추운 얼음섬에서 쓰면 돼요.",2400);return false}
+  if(warmT>0){toast(`아직 따뜻해요. ${Math.ceil(warmT)}초 남았어요.`,2000);return false}
+  take("handwarmer",1);temp=Math.min(100,temp+WARM.heal);warmT=WARM.time;coldStep=temp<=WARM.freeze?2:temp<=WARM.cool?1:0;learn("oxidation");save();updateHud();
+  toast("♨️ 철이 산화하면서 열이 나요! 60초 동안 체온이 내려가지 않아요.",3600);return true;
+}
 function movePlayer(dt){
   P.running=false;
   let ax=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0),ay=(keys.ArrowDown||keys.KeyS?1:0)-(keys.ArrowUp||keys.KeyW?1:0);
@@ -985,7 +1016,7 @@ function movePlayer(dt){
   if(ax&&ay){ax*=.7071;ay*=.7071}
   if(window.VIEW3D&&VIEW3D.rotates(scene))[ax,ay]=VIEW3D.steer(ax,ay);   // 3D 섬·광장에서는 방향키가 카메라 기준
   if(Math.abs(ax)>=Math.abs(ay))P.dir=ax>0?2:1;else P.dir=ay>0?0:3;
-  const run=want&&S.food>RUN.min,sp=(run?RUN.run:RUN.walk)*dt,ox=P.x,oy=P.y;
+  const run=want&&S.food>RUN.min,sp=(run?RUN.run:RUN.walk)*coldMul()*dt,ox=P.x,oy=P.y;
   let nx=P.x+ax*sp;if(!boxHit(nx,P.y))P.x=nx;
   let ny=P.y+ay*sp;if(!boxHit(P.x,ny))P.y=ny;
   if(run&&Math.hypot(P.x-ox,P.y-oy)>sp*.3){P.running=true;S.food=Math.max(RUN.min,S.food-RUN.cost*dt)}   // 벽에 막혀 못 움직이면 닳지 않는다
@@ -1295,6 +1326,7 @@ function winInv(){
     if(invSel&&S.inv[invSel]){
       const it=ITEMS[invSel],box=el("div","note",`<b>${it.e} ${it.n}</b> ×${S.inv[invSel]}<br>${it.d}<br>판매가 ${it.p} 코인${FOOD[invSel]?`<br>먹으면 배부름 +${FOOD[invSel]} (지금 ${Math.ceil(S.food)}/100)`:""}${FOOD_HEAL[invSel]?`<br>⚔ 레이드 전투에서 F 로 먹으면 하트 +${FOOD_HEAL[invSel]}`:""}${it.atk||it.hearts?`<br>⚔ 레이드 ${it.atk?`정령 피해 +${it.atk}`:`하트 +${it.hearts}`} · ${bestGear(it.atk?"atk":"hearts")===invSel?"<b>적용 중</b>":"더 좋은 장비가 있어 적용되지 않아요"}`:""}`);
       if(FOOD[invSel]){const id=invSel,bt=el("button","btn"+(S.food>=100?" dis":""),"먹기");bt.onclick=()=>{if(eatFood(id))refreshWin()};box.append(el("br"),bt)}
+      if(it.warm){const bt=el("button","btn"+(scene==="ice"&&warmT<=0?"":" dis"),scene==="ice"?"쓰기":"얼음섬에서 쓰기");bt.onclick=()=>{if(useWarmer())closeWin()};box.append(el("br"),bt)}
       if(it.deco){const bt=el("button","btn","섬에 내려놓기");bt.onclick=()=>{if(placeDeco(invSel)){closeWin()}};box.append(el("br"),bt)}
       b.append(box);
     }
@@ -1510,7 +1542,7 @@ function winMap(){
 }
 function winHelp(){
   openWin("❓ 도움말",b=>{
-    b.append(el("div","",`<b>이동</b> 방향키 / WASD<br><b>상호작용</b> E · Space · Enter (바라보는 방향의 대상)<br><b>보관함</b> I　<b>일지</b> Q　<b>지도</b> M　<b>닫기</b> Esc<br><br>🌿 <b>모으기</b> 강물(물), 사탕수수(설탕), 해변 바위(소금), 모래 X표(모래), 나무 흔들기(나뭇가지), 꽃, 반짝이는 종이<br>⛏️ <b>채굴섬</b> 돌턴의 두 번째 퀘스트 뒤 남쪽 해변 선착장에서 배 → 채석장의 철광석(바위마다 하루 1번), 발굴터의 유물(3곳, 하루 1번) → 연구 천막에서 반감기로 연대 측정, 수정 동굴 입구의 별빛 광석(3곳, 4번 두드리기)<br>🧊 <b>얼음섬</b> 공방 제작대에서 소금 5 → 제설제 → 같은 배로 얼음섬 → 눈더미에 뿌리면 길이 열려요. 얼음 결정(하루 2번)과 얼어붙은 못에서 얼음 캐기<br>🗡️ <b>장비</b> 공방 제작대에서 철 → 검·갑옷. 가진 것 중 가장 좋은 하나씩 레이드에 적용<br>🔨 <b>만들기</b> 공방 제작대 / 요리방 용액 실험 / 기체 실험대<br>🛍️ <b>팔기·사기</b> 상점 계산대<br>🪴 <b>꾸미기</b> 보관함에서 꾸미기 아이템 선택 → ‘내려놓기’ (놓은 것은 E로 다시 거둘 수 있어요)<br>😴 <b>잠자기</b> 내 집 침대 → 새 하루, 재료 다시 자람<br>🌐 <b>광장</b> 동쪽 이벤트 광장의 포털 → 공용 광장 (숫자 1~8 이모티콘, 채팅 없음). 가운데 솥 골렘과 협동 레이드: 증기 압력 내림 → 과열 제어(용질·압력에 따른 끓는점, 끓어 넘침) → 돌턴의 분압 법칙. 솥 불안정도 게이지가 가득 차기 전에 진정시켜요.<br><br>돌턴 박사는 섬을 산책하기도 해요. 일지(Q)에서 지금 어디쯤 있는지 알 수 있어요.`));
+    b.append(el("div","",`<b>이동</b> 방향키 / WASD<br><b>상호작용</b> E · Space · Enter (바라보는 방향의 대상)<br><b>보관함</b> I　<b>일지</b> Q　<b>지도</b> M　<b>닫기</b> Esc<br><br>🌿 <b>모으기</b> 강물(물), 사탕수수(설탕), 해변 바위(소금), 모래 X표(모래), 나무 흔들기(나뭇가지), 꽃, 반짝이는 종이<br>⛏️ <b>채굴섬</b> 돌턴의 두 번째 퀘스트 뒤 남쪽 해변 선착장에서 배 → 채석장의 철광석(바위마다 하루 1번), 발굴터의 유물(3곳, 하루 1번) → 연구 천막에서 반감기로 연대 측정, 수정 동굴 입구의 별빛 광석(3곳, 4번 두드리기)<br>🧊 <b>얼음섬</b> 공방 제작대에서 소금 5 → 제설제 → 같은 배로 얼음섬 → 눈더미에 뿌리면 길이 열려요. 얼음 결정(하루 2번)과 얼어붙은 못에서 얼음 캐기. 체온이 내려가면 느려지니 손난로(철 1 + 소금 1)를 F 로 사용<br>🗡️ <b>장비</b> 공방 제작대에서 철 → 검·갑옷. 가진 것 중 가장 좋은 하나씩 레이드에 적용<br>🔨 <b>만들기</b> 공방 제작대 / 요리방 용액 실험 / 기체 실험대<br>🛍️ <b>팔기·사기</b> 상점 계산대<br>🪴 <b>꾸미기</b> 보관함에서 꾸미기 아이템 선택 → ‘내려놓기’ (놓은 것은 E로 다시 거둘 수 있어요)<br>😴 <b>잠자기</b> 내 집 침대 → 새 하루, 재료 다시 자람<br>🌐 <b>광장</b> 동쪽 이벤트 광장의 포털 → 공용 광장 (숫자 1~8 이모티콘, 채팅 없음). 가운데 솥 골렘과 협동 레이드: 증기 압력 내림 → 과열 제어(용질·압력에 따른 끓는점, 끓어 넘침) → 돌턴의 분압 법칙. 솥 불안정도 게이지가 가득 차기 전에 진정시켜요.<br><br>돌턴 박사는 섬을 산책하기도 해요. 일지(Q)에서 지금 어디쯤 있는지 알 수 있어요.`));
     const db=el("button","btn","🔒 개발자 모드");db.onclick=devGate;b.append(db);
   },420);
 }
@@ -4096,7 +4128,7 @@ function buildIceOnce(){
   scatter(26,(x,y)=>ic("flower",x,y,{},false),false);
   scatter(60,(x,y)=>ic("drift",x,y,{},false),false);
   add({k:"sign",tx:43,ty:29,tw:1,th:1,sy:30*16});
-  ICE.inter.push({rx:43*16,ry:29*16,rw:16,rh:16,label:()=>"안내판 읽기",act:()=>msg("🧊 얼음섬\n⬅ 눈더미: 제설제(공방 제작대에서 소금 5)를 뿌리면 녹아요.\n⬆ 빙산마다 있는 얼음 결정은 하루에 두 번 캘 수 있어요.\n↖ 얼어붙은 못 가장자리에서도 얼음을 캘 수 있어요.\n⬇ 선착장: 배를 타면 내 섬으로 돌아가요.")});
+  ICE.inter.push({rx:43*16,ry:29*16,rw:16,rh:16,label:()=>"안내판 읽기",act:()=>msg("🧊 얼음섬\n⬅ 눈더미: 제설제(공방 제작대에서 소금 5)를 뿌리면 녹아요.\n⬆ 빙산마다 있는 얼음 결정은 하루에 두 번 캘 수 있어요.\n↖ 얼어붙은 못 가장자리에서도 얼음을 캘 수 있어요.\n🌡️ 추우면 걸음이 느려져요. 손난로(철 1 + 소금 1)를 F 로 쓰세요.\n⬇ 선착장: 배를 타면 내 섬으로 돌아가요.")});
   add({k:"plz",sub:"boat",tx:40,ty:35,tw:2,th:1,sy:36*16},false);
   ICE.inter.push({rx:40*16,ry:35*16,rw:32,rh:16,label:()=>"⛵ 배 타고 내 섬으로 돌아가기",act:()=>askLeaveIce()});
   ICE.objs.sort((a,b)=>a.sy-b.sy);
@@ -4164,8 +4196,8 @@ function drawIceObj(o){
 }
 async function enterIce(){
   fadeTo(()=>{
-    buildIceOnce();lastOut=OUT.dock.slice();scene="ice";CUR=null;P.x=ICE.spawn[0];P.y=ICE.spawn[1];P.dir=3;camSnap();
-    toast(S.flags.iceOpen?"🧊 얼음섬에 도착했어요.":"🧊 얼음섬에 도착했어요.\n왼쪽 얼음 다리를 눈더미가 막고 있어요.",4600);
+    buildIceOnce();lastOut=OUT.dock.slice();scene="ice";CUR=null;P.x=ICE.spawn[0];P.y=ICE.spawn[1];P.dir=3;camSnap();temp=100;warmT=0;coldStep=0;updateHud();
+    toast(S.flags.iceOpen?"🧊 얼음섬에 도착했어요. 추워서 체온이 천천히 내려가요.":"🧊 얼음섬에 도착했어요.\n왼쪽 얼음 다리를 눈더미가 막고 있어요.",4600);
     save();
   });
 }
@@ -4174,6 +4206,8 @@ async function askLeaveIce(){if(await ask("","배를 타고 내 섬으로 돌아
 // ================= 메인 루프/입력 =================
 function updateHud(){
   $("coin").textContent=`🪙 ${S.coins}`;
+  {const t=$("temp"),v=Math.ceil(temp),n=have("handwarmer"),w=$("bWarm");t.style.display=started&&scene==="ice"?"flex":"none";t.classList.toggle("cold",temp<=WARM.cool);t.classList.toggle("freeze",temp<=WARM.freeze);t.querySelector("u").style.width=v+"%";t.querySelector("b").textContent=v;
+    w.textContent=warmT>0?`♨️ ${Math.ceil(warmT)}초`:`♨️ ×${n}`;w.classList.toggle("dis",warmT>0||!n)}
   {const f=$("food"),v=Math.ceil(S.food);f.style.display=started&&scene!=="cut"?"flex":"none";f.classList.toggle("low",S.food<=RUN.min);f.querySelector("u").style.width=v+"%";f.querySelector("b").textContent=v;$("bRun").classList.toggle("on",runOn)}
   const pz=scene==="plaza"&&NET.ok,mn=pz?plazaMin():S.min,h=Math.floor(mn/60),m=Math.floor(mn%60);
   $("clock").textContent=`${pz?"🌐 광장":S.day+"일차"} ${h<12?"오전":"오후"} ${((h+11)%12)+1}:${String(m).padStart(2,"0")}`;
@@ -4198,6 +4232,7 @@ function frame(now){
     for(let i=floaters.length-1;i>=0;i--){floaters[i].a+=dt*1.1;if(floaters[i].a>=1)floaters.splice(i,1)}
     if(!busy()){
       movePlayer(dt);
+      if(scene==="ice")updateTemp(dt);
       if(scene==="out"){
         const tx=Math.floor(P.x/16),ty=Math.floor(P.y/16);
         for(const d of OUT.doors)if(d.tx===tx&&d.ty===ty&&!lockedD(d)){enterDoor(d);break}
@@ -4221,6 +4256,7 @@ addEventListener("keydown",e=>{
   if(e.code==="Escape"){if(curWin)closeWin();return}
   if(dl){if(!e.repeat)dlgKey(e.code);return}
   if(!e.repeat){
+    if(e.code==="KeyF"&&scene==="ice"&&!curWin){if(!e.repeat)useWarmer();return}
     if(e.code==="KeyI"){curWin&&$("wt").textContent.includes("보관함")?closeWin():winInv();return}
     if(e.code==="KeyQ"){curWin&&$("wt").textContent.includes("일지")?closeWin():winJournal();return}
     if(e.code==="KeyM"){curWin&&$("wt").textContent.includes("지도")?closeWin():winMap();return}
@@ -4307,6 +4343,7 @@ const relAct=bind(bAct,()=>fire("keydown","KeyE"),()=>fire("keyup","KeyE"));
 const relBag=bind(bBag,()=>{fire("keydown","KeyI");fire("keyup","KeyI")});
 const relMenu=bind(bMenu,()=>menu.classList.toggle("open"));
 const relRoll=bind(bRoll,()=>{fire("keydown","Space");fire("keyup","Space")});   // 전투 중 Space = 구르기
+$("bWarm").onclick=e=>{e.currentTarget.blur();if(!busy())useWarmer()};
 const relRun=bind(document.getElementById("bRun"),()=>{if(!runOn&&S.food<=RUN.min){toast("🍚 배가 고파서 달릴 수 없어요.");return}runOn=!runOn;document.getElementById("bRun").classList.toggle("on",runOn)});
 const relDev=bind(bDev,()=>{fire("keydown","KeyR");fire("keyup","KeyR")});      // 레이드 전투 중 R = 장치 창
 const relFood=bind(document.getElementById("bFood"),()=>{fire("keydown","KeyF");fire("keyup","KeyF")});
