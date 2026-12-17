@@ -160,6 +160,7 @@ function syncDeco(){const k=S.placed.map(p=>p.id+p.tx+"_"+p.ty).join("|");if(k==
   for(const p of S.placed){const g=group(p.tx+.5,0,p.ty+.5,decoGroup);
     if(p.id==="pot"){part(g,new THREE.CylinderGeometry(.28,.2,.35,12),"#c0603a",[0,.18,0]);part(g,BALL,"#4fb040",[0,.52,0],[.24,.22,.24]);part(g,SPH,"#ff7aa8",[.08,.74,.1],[.09,.09,.09])}
     else if(p.id==="bench"){part(g,BOX,"#c08850",[0,.32,.05],[.9,.1,.45]);part(g,BOX,"#d9a56a",[0,.66,-.18],[.9,.35,.08]);for(const x of[-.35,.35])part(g,BOX,"#6a4424",[x,.14,.05],[.08,.28,.38])}
+    else if(p.id==="golemstatue"){part(g,BOX,"#8a8e96",[0,.1,0],[.7,.2,.7]);part(g,SPH,M("#e8b838",{emissive:"#4a3000"}),[0,.52,0],[.34,.32,.34]);part(g,CYL,"#ffd860",[0,.8,0],[.36,.08,.36]);for(const x of[-.38,.38])part(g,SPH,"#c89828",[x,.5,0],[.1,.16,.1]);for(const x of[-.11,.11])part(g,SPH,"#4a3326",[x,.56,.31],[.045,.055,.045],false)}
     else{part(g,BOX,"#c08850",[0,.1,0],[.5,.2,.5]);part(g,BOX,M("#ffd89a",{emissive:"#a86a20"}),[0,.55,0],[.42,.65,.42])}}}
 
 // ---------- 구름 ----------
