@@ -20,7 +20,7 @@ export function makeIce3(scene,k){
     return loops};
   const loops=trace((x,y)=>{const t=at(x,y);return t!==T.WATER&&t!==T.DECK});
   const round=pts=>{let q=pts.map((p,i)=>{const n=pts[(i+1)%pts.length];return[(p[0]+n[0])/2,(p[1]+n[1])/2]});
-    for(let r=0;r<2;r++){const o=[];q.forEach((p,i)=>{const n=q[(i+1)%q.length];o.push([p[0]*.75+n[0]*.25,p[1]*.75+n[1]*.25],[p[0]*.25+n[0]*.75,p[1]*.25+n[1]*.75])});q=o}return q};
+    for(let r=0;r<3;r++){const o=[];q.forEach((p,i)=>{const n=q[(i+1)%q.length];o.push([p[0]*.75+n[0]*.25,p[1]*.75+n[1]*.25],[p[0]*.25+n[0]*.75,p[1]*.25+n[1]*.75])});q=o}return q};
   // d>0 이면 바깥으로, d<0 이면 안으로 (경계는 진행 방향의 왼쪽이 바깥이다)
   const offset=(q,d)=>q.map((p,i)=>{const a=q[(i+q.length-1)%q.length],b=q[(i+1)%q.length],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[p[0]+dy/l*d,p[1]-dx/l*d]});
   const slab=(q,top,depth,color,bevel=0)=>{const sh=new THREE.Shape(q.map(([x,y])=>new THREE.Vector2(x,y)));
@@ -36,8 +36,6 @@ export function makeIce3(scene,k){
   for(const q of trace((x,y)=>at(x,y)===T.POND)){const r=round(q);slab(offset(r,.22),.016,.05,"#c3e8ee");slab(offset(r,0),.026,.05,"#6fb4cc")}
   for(let y=0;y<ICH;y++)for(let x=0;x<ICW;x++){
     const t=at(x,y),cx=x+.5,cz=y+.5,h=hh(x,y,71);
-    if(t===T.DECK){part(ground,BOX,(x+y)&1?"#c8915a":"#bd8750",[cx,-.08,cz],[.98,.16,.96],false);if((x+y)%2===0)part(ground,CYL,"#7a4a24",[cx,-.55,cz],[.12,.9,.12],false)}
-    else if(t===T.SNOW&&h%11===0)part(ground,CYL,"#e4f5f7",[cx,-.04,cz],[.5+(h%4)*.1,.086,.4+(h%3)*.1],false);
     if(t===T.SNOW&&h%17===3&&[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>at(x+a,y+b)===T.WATER))part(ground,ROCK,"#c9f1ee",[cx,-.4,cz],[.44,.34,.44],false);
   }
   bake(ground,scene);
@@ -47,14 +45,36 @@ export function makeIce3(scene,k){
   for(let y=-3;y<ICH+4;y++)for(let x=-4;x<ICW+4;x++){const h=hh(x+9,y+9,75);
     if(h%13||[[0,0],[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>at(x+a,y+b)!==T.WATER))continue;
     const s=.25+(h%9)*.07,m=part(scene,HEX,"#d8f4f4",[x+.5,-1.62,y+.5],[s,.14,s*.8],false);m.rotation.y=h%60/10;floes.push(m)}
-  const ls={pine:[],boulder:[],flower:[],drift:[]};
+  // 빙산 가장자리에서 떨어져 나온 각진 얼음 조각 무더기
+  {let n=7;const r=()=>(n=(n*16807)%2147483647)/2147483647;
+    const shard=[0,1,2].map(i=>{const g=new THREE.CylinderGeometry(1,1,1,4+i);g.rotateY(.4+i);return g});
+    loops.forEach(pts=>pts.forEach((p,i)=>{if(i%11!==4)return;const a=pts[(i+pts.length-1)%pts.length],b=pts[(i+1)%pts.length],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;
+      for(let j=0;j<4;j++){const d=.9+r()*1.8,x=p[0]+dy/l*d+(r()-.5)*1.6,z=p[1]-dx/l*d+(r()-.5)*1.6;
+        if(at(Math.floor(x),Math.floor(z))!==T.WATER||(x>38.5&&x<43.5&&z>29&&z<38))continue;
+        const sz=.14+r()*.34,m=part(scene,shard[j%3],"#d8f4f4",[x,-1.6,z],[sz,.12,sz*(.6+r()*.5)],false);m.rotation.y=r()*6;floes.push(m)}}))}
+  const ls={pine:[],boulder:[],flower:[],drift:[],grass:[]};
   let seed=31;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
   for(const o of ICE.objs){const x=o.tx+.5,z=o.ty+.6,h=hh(o.tx,o.ty,74),r=rnd()*6.28,s=.85+rnd()*.3;
     if(o.k==="node"){nodes.push(nodeMesh(o.n,scene));continue}
     if(o.k==="sign"){prop(o,still);continue}
     if(o.k!=="ic")continue;
     if(o.sub==="flower"){if(h%2===0)ls.flower.push([x,z,s,r])}
-    else if(o.sub==="pine"||o.sub==="boulder"||o.sub==="drift")ls[o.sub].push([x,z,s,r]);
+    else if(o.sub==="pine"||o.sub==="boulder"||o.sub==="drift"||o.sub==="grass")ls[o.sub].push([x,z,s,r]);
+    else if(o.sub==="cabin"){const g=group(o.tx+1.5,0,o.ty+1,still);
+      part(g,BOX,"#b5523a",[0,.72,0],[2.8,1.44,1.7]);for(let i=-3;i<=3;i++)part(g,BOX,"#96402e",[i*.4,.72,.86],[.05,1.44,.02]);
+      part(g,BOX,"#f4fdfd",[0,1.53,0],[3.05,.2,1.95]);part(g,BOX,"#e3f4f6",[0,1.7,0],[2.5,.18,1.5]);
+      for(const a of[-.85,.85]){part(g,BOX,"#ffffff",[a,.85,.88],[.58,.52,.04]);part(g,BOX,M("#bfe6ff",{emissive:"#2f6a80"}),[a,.85,.91],[.46,.4,.03])}
+      part(g,BOX,"#6a3a28",[0,.5,.89],[.55,1,.05]);part(g,BOX,"#7a5238",[.95,2,-.3],[.3,.55,.3]);part(g,BOX,"#f4fdfd",[.95,2.31,-.3],[.36,.08,.36])}
+    else if(o.sub==="stall"){const g=group(o.tx+1,0,o.ty+.5,still);
+      for(const a of[-.85,.85])for(const b of[-.4,.4])part(g,CYL,"#8a5a34",[a,.7,b],[.06,1.4,.06]);
+      const roof=part(g,BOX,"#f0d470",[0,1.48,0],[2.1,.12,1.15]);roof.rotation.x=.12;for(let i=-2;i<=2;i+=2){const m=part(g,BOX,"#f8e8a8",[i*.4,1.5,0],[.38,.12,1.17]);m.rotation.x=.12}
+      part(g,BOX,"#b07a4a",[0,.42,.1],[1.7,.14,.7]);for(const a of[-.7,.7])part(g,BOX,"#7a4a24",[a,.18,.1],[.12,.36,.6]);part(g,SPH,"#6fd0ea",[-.35,.64,.1],[.15,.15,.15]);part(g,BOX,"#d9a56a",[.35,.62,.1],[.34,.26,.34])}
+    else if(o.sub==="crate"){const g=group(x,0,o.ty+.5,still);g.rotation.y=(h%9-4)*.07;part(g,BOX,"#c8915a",[0,.32,0],[.66,.64,.66]);part(g,BOX,"#8a5a34",[0,.32,0],[.69,.08,.69]);part(g,BOX,"#e0b078",[.04,.78,0],[.4,.3,.4])}
+    else if(o.sub==="barrel"){const g=group(x,0,o.ty+.5,still);part(g,CYL,"#a8663a",[0,.4,0],[.32,.8,.32]);for(const y of[.2,.6])part(g,CYL,"#5b4636",[0,y,0],[.34,.07,.34]);part(g,CYL,"#c88a58",[0,.82,0],[.27,.05,.27])}
+    else if(o.sub==="chest"){const g=group(x,0,o.ty+.5,still);part(g,BOX,"#8a5a34",[0,.26,0],[.8,.5,.55]);const lid=part(g,CYL,"#a8743f",[0,.51,0],[.275,.8,.275]);lid.rotation.z=Math.PI/2;for(const a of[-.28,.28])part(g,BOX,"#e8b838",[a,.34,.01],[.09,.66,.58]);part(g,BOX,"#ffd860",[0,.42,.29],[.12,.16,.05])}
+    else if(o.sub==="bare"){const g=group(x,0,z,still),t=1.5+(h%6)*.12;part(g,CYL,"#f0f4f4",[0,t/2,0],[.07,t,.07]);
+      for(const[y,a,l]of[[.55,.9,.6],[.72,-.8,.5],[.86,.6,.38]]){const b=part(g,CYL,"#e4ecec",[Math.sin(a)*l/2,t*y+Math.cos(a)*l/2,0],[.04,l,.04]);b.rotation.z=-a}
+      part(g,BALL,"#fbffff",[0,t+.04,0],[.12,.1,.12])}
     else if(o.sub==="spike"){const g=group(x,0,z,still),t=1.7+(h%10)*.13;
       for(const[dx,dz,w,hh_,lean,c]of[[0,0,.26,t,0,"#3fc0ee"],[.3,.12,.17,t*.66,-.12,"#62d0f4"],[-.27,.16,.14,t*.45,.16,"#8adcf6"]]){
         const m=part(g,HEX,M(c,{emissive:"#0d3a4a"}),[dx,hh_/2,dz],[w,hh_,w]);m.rotation.z=lean;
@@ -62,16 +82,34 @@ export function makeIce3(scene,k){
     else if(o.sub==="gate"){const g=group(x,0,o.ty+.5,gate);
       for(const[a,b,c,w]of[[0,.34,0,.56],[.22,.2,.3,.36],[-.25,.22,-.26,.38],[.05,.78,-.05,.32],[-.12,.2,.34,.28]])part(g,BALL,(a+b)*10%2?"#e3f4f6":"#fbffff",[a,b,c],[w,w*.85,w])}
   }
-  {const p=new THREE.Group();part(p,CYL,"#7a9a9c",[0,.22,0],[.09,.44,.09]);
-    [[.5,.62,.6,"#9ad8d4"],[.4,.5,1.15,"#aee2de"],[.26,.4,1.6,"#c4ece8"]].forEach(([w,h,y,c])=>part(p,BALL,c,[0,y,0],[w,h,w]));instances(p,ls.pine,scene)}
-  {const p=new THREE.Group();part(p,ROCK,"#a9cfdd",[0,.28,0],[.5,.4,.48]);part(p,ROCK,"#d9f0f4",[.08,.52,-.05],[.28,.18,.26]);instances(p,ls.boulder,scene)}
+  {const p=new THREE.Group(),leaf=c=>M(c,{flatShading:true}),egg=new THREE.IcosahedronGeometry(1,1);part(p,CYL,"#7a9a9c",[0,.22,0],[.09,.44,.09]);
+    part(p,egg,leaf("#8fd2ce"),[0,.88,0],[.62,.64,.62]);part(p,egg,leaf("#a6deda"),[0,1.42,0],[.47,.56,.47]);part(p,new THREE.ConeGeometry(1,1,7),leaf("#c2ecea"),[0,2.05,0],[.34,.8,.34]);
+    instances(p,ls.pine.map(([x,z,sc,r])=>[x,z,sc*1.12,r]),scene)}
+  {const p=new THREE.Group();part(p,ROCK,M("#a9cfdd",{flatShading:true}),[0,.34,0],[.62,.5,.58]);part(p,ROCK,M("#d9f0f4",{flatShading:true}),[.1,.66,-.06],[.34,.22,.32]);part(p,ROCK,M("#bfe0ea",{flatShading:true}),[-.36,.18,.26],[.26,.22,.24]);instances(p,ls.boulder,scene)}
+  {const p=new THREE.Group(),blade=new THREE.ConeGeometry(1,1,4);for(const[a,b,t,l,c]of[[0,0,.5,0,"#d8a860"],[.14,.08,.4,-.3,"#c89048"],[-.13,.05,.42,.3,"#e0b870"],[.04,-.14,.34,.1,"#c89048"],[-.06,.16,.3,-.12,"#d8a860"]])part(p,blade,c,[a,t/2,b],[.035,t,.035],false).rotation.z=l;instances(p,ls.grass,scene)}
   {const p=new THREE.Group();for(const[a,b]of[[0,0],[.22,.14],[-.18,.1]]){part(p,CYL,"#5f9a7a",[a,.12,b],[.02,.24,.02],false);part(p,SPH,"#f2c94c",[a,.27,b],[.08,.05,.08],false);part(p,SPH,"#fff6c8",[a,.31,b],[.03,.03,.03],false)}instances(p,ls.flower,scene)}
   {const p=new THREE.Group();part(p,SPH,"#fbffff",[0,0,0],[.26,.09,.2],false);instances(p,ls.drift,scene)}
   bake(still,scene);scene.add(gate);
-  // 선착장의 배
-  const boat=group(41,-.45,35.4,scene);part(boat,BOX,"#a8743f",[0,.16,0],[1.9,.34,.8]);part(boat,BOX,"#d9a56a",[0,.35,0],[2,.08,.9]);part(boat,CYL,"#6a4424",[0,1,0],[.05,1.3,.05]);part(boat,BOX,"#fff4d2",[.34,1.25,0],[.62,.62,.05]);part(boat,BOX,"#e86a6a",[.34,1.5,0],[.63,.14,.06]);
+  // 선착장: 눈(높이 0)보다 살짝 높게 널빤지를 깔아 두 면이 겹쳐 깨지지 않게 한다
+  {const d=new THREE.Group();
+    for(let i=0;i<8;i++){const z=31.25+i*.5;part(d,BOX,["#c8915a","#bd8750","#d29c66"][(i*2)%3],[41,-.05,z],[2.14,.16,.46],false)}
+    for(const x of[39.98,42.02])part(d,BOX,"#8a5a34",[x,-.12,33],[.14,.2,4.1],false);
+    for(const x of[39.9,42.1]){for(const z of[31.7,33.3,34.9]){part(d,CYL,"#7a4a24",[x,-.55,z],[.13,1.9,.13]);part(d,CYL,"#e8d0a8",[x,.42,z],[.14,.07,.14])}
+      for(const z of[32.5,34.1]){const r=part(d,CYL,"#e8d0a8",[x,.26,z],[.025,1.6,.025],false);r.rotation.x=Math.PI/2}}
+    const ring=part(d,new THREE.TorusGeometry(.24,.08,8,18),"#f4f4f0",[42.22,.24,34.9]);ring.rotation.y=Math.PI/2;for(const a of[0,Math.PI/2,Math.PI,-Math.PI/2])part(d,BOX,"#e86a6a",[42.22,.24+Math.sin(a)*.24,34.9+Math.cos(a)*.24],[.18,.13,.13]);
+    part(d,CYL,"#a8663a",[39.55,.05,32.6],[.26,.6,.26]);part(d,CYL,"#5b4636",[39.55,.2,32.6],[.28,.06,.28]);part(d,BOX,"#c8915a",[39.5,-.02,33.9],[.5,.46,.5]);
+    bake(d,scene)}
+  // 배: 선착장 끝에서 조금 떨어져 옆으로 댄 뾰족한 돛단배
+  const boat=group(41,-.62,36.1,scene);
+  {const hull=(w,d,depth,color,y)=>{const sh=new THREE.Shape();sh.moveTo(-w,0);sh.quadraticCurveTo(-w*.5,d,w*.35,d*.9);sh.quadraticCurveTo(w*.85,d*.55,w*1.08,0);sh.quadraticCurveTo(w*.85,-d*.55,w*.35,-d*.9);sh.quadraticCurveTo(-w*.5,-d,-w,0);
+      const geo=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:false});geo.rotateX(Math.PI/2);part(boat,geo,color,[0,y,0],null)};
+    hull(1.15,.55,.34,"#8a5a34",.32);hull(1.22,.6,.09,"#d9a56a",.4);hull(.98,.42,.04,"#b9824e",.43);
+    part(boat,CYL,"#6a4424",[-.05,1.25,0],[.05,1.75,.05]);
+    const sail=new THREE.Shape();sail.moveTo(0,0);sail.lineTo(.85,.08);sail.lineTo(0,1.25);
+    part(boat,new THREE.ExtrudeGeometry(sail,{depth:.04,bevelEnabled:false}),"#fff4d2",[0,.72,-.02],null);
+    part(boat,BOX,"#e86a6a",[.12,2.1,0],[.34,.16,.03])}
   return{update(t){
     for(const d of nodes){const n=d.n,u=(S.nodes[n.id]||0)>=n.max;d.full.visible=!u;d.used.visible=u;if(d.spark){d.spark.visible=!u&&Math.floor(t*2.5+n.tx)%3===0;d.spark.rotation.y=t*4}}
-    gate.visible=!S.flags.iceOpen;boat.position.y=-.45+Math.sin(t*1.6)*.05;
-    floes.forEach((f,i)=>f.position.y=-1.62+Math.sin(t*1.1+i)*.03)}};
+    gate.visible=!S.flags.iceOpen;boat.position.y=-.62+Math.sin(t*1.6)*.05;boat.rotation.z=Math.sin(t*1.1)*.025;
+    floes.forEach((f,i)=>f.position.y=-1.61+Math.sin(t*1.1+i)*.03)}};
 }

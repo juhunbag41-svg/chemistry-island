@@ -372,7 +372,7 @@ function drawMine(dt){
   renderer.render(mineScene,camera);
 }
 // ---------- 얼음섬: 처음 들어갈 때 한 번 만든다. 모양은 ice3d.js ----------
-const iceScene=new THREE.Scene();iceScene.background=new THREE.Color("#8fc4d0");iceScene.fog=new THREE.Fog("#8fc4d0",24,56);
+const iceScene=new THREE.Scene();iceScene.background=new THREE.Color("#8fc4d0");iceScene.fog=new THREE.Fog("#8fc4d0",30,66);
 const iceHemi=new THREE.HemisphereLight("#f4ffff","#7fb4bc",1.5),iceSun=new THREE.DirectionalLight("#fff6e4",1.9);
 iceSun.castShadow=true;iceSun.shadow.mapSize.set(1536,1536);Object.assign(iceSun.shadow.camera,{left:-17,right:17,top:17,bottom:-17,near:1,far:60});iceSun.shadow.bias=-.0004;iceSun.shadow.normalBias=.03;
 iceScene.add(iceHemi,iceSun,iceSun.target);
@@ -384,7 +384,7 @@ function drawIce(dt){
   light(iceScene,iceHemi,iceSun);
   // 차가운 안개 색으로 바꾼다(시간대의 밝기는 그대로)
   {const c=dayTint();iceScene.background.setRGB(.56*c[0]/255,.77*c[1]/255,.82*c[2]/255);iceScene.fog.color.copy(iceScene.background)}
-  follow(dt,iceSun);
+  {const z=zoom;zoom=z*1.2;follow(dt,iceSun);zoom=z}   // 빙산 전체가 보이도록 다른 섬보다 조금 멀리서 본다
   renderer.render(iceScene,camera);
 }
 const handles=s=>(s==="ice"&&ICE.built)||s==="out"||(s==="plaza"&&PLZ.built)||(s==="mine"&&MINE.built)||!!(CUR&&CUR.id===s);
