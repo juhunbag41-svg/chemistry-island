@@ -5,6 +5,7 @@ import * as THREE from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {makeBattle3} from "./battle3d.js";
 import {makeGolem} from "./golem3d.js";
+import {makeIce3} from "./ice3d.js";
 
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(960,600,false);
@@ -120,6 +121,10 @@ function nodeMesh(n,parent=scene3){const g=group(n.tx+.5,0,n.ty+.5,parent),full=
     part(full,BOX,"#c9a972",[0,.045,0],[.78,.04,.78],false);for(const a of[.785,-.785])part(full,BOX,"#8a4a30",[0,.08,0],[.66,.04,.11],false).rotation.y=a;
     spark=part(g,new THREE.OctahedronGeometry(.09),M("#fff08a",{emissive:"#aa8800"}),[.26,.5,-.2],null,false);
     part(used,BOX,"#4a3924",[0,.045,0],[.54,.04,.4],false);part(used,SPH,"#b39463",[.26,.07,-.26],[.2,.11,.18])}
+  else if(n.kind==="icecrystal"){const gem=new THREE.OctahedronGeometry(1);
+    for(const[x,y,z,w,h,c,t]of[[0,.45,0,.19,.52,"#6fd0ee",0],[-.27,.3,.1,.12,.32,"#9fe4f8",.34],[.26,.28,.06,.11,.29,"#9fe4f8",-.38]])part(full,gem,M(c,{emissive:"#14485a"}),[x,y,z],[w,h,w]).rotation.z=t;
+    spark=part(g,new THREE.OctahedronGeometry(.09),M("#ffffff",{emissive:"#bbbbbb"}),[.2,1.05,.1],null,false);
+    for(const[x,z,s]of[[-.16,.08,.14],[.15,-.04,.11],[.02,.2,.09]])part(used,ROCK,"#cdeef6",[x,.06,z],[s,s*.5,s])}
   else{const p=part(full,BOX,M("#fff4d2",{emissive:"#776"}),[0,.35,0],[.34,.42,.05]);p.rotation.y=.4;part(full,new THREE.OctahedronGeometry(.1),M("#fff08a",{emissive:"#aa8800"}),[.3,.75,0],null,false)}
   return{n,g,full,used,spark}}
 bake(statics);
@@ -365,10 +370,26 @@ function drawMine(dt){
   light(mineScene,mineHemi,mineSun);follow(dt,mineSun);
   renderer.render(mineScene,camera);
 }
-const handles=s=>s==="out"||(s==="plaza"&&PLZ.built)||(s==="mine"&&MINE.built)||!!(CUR&&CUR.id===s);
+// ---------- 얼음섬: 처음 들어갈 때 한 번 만든다. 모양은 ice3d.js ----------
+const iceScene=new THREE.Scene();iceScene.background=new THREE.Color("#8fc4d0");iceScene.fog=new THREE.Fog("#8fc4d0",24,56);
+const iceHemi=new THREE.HemisphereLight("#f4ffff","#7fb4bc",1.5),iceSun=new THREE.DirectionalLight("#fff6e4",1.9);
+iceSun.castShadow=true;iceSun.shadow.mapSize.set(1536,1536);Object.assign(iceSun.shadow.camera,{left:-17,right:17,top:17,bottom:-17,near:1,far:60});iceSun.shadow.bias=-.0004;iceSun.shadow.normalBias=.03;
+iceScene.add(iceHemi,iceSun,iceSun.target);
+let ice3=null;
+function drawIce(dt){
+  if(!ice3)ice3=makeIce3(iceScene,{M,part,bake,instances,group,nodeMesh,prop,BOX,BALL,SPH,CYL,CONE,ROCK});
+  if(hero.g.parent!==iceScene)iceScene.add(hero.g);
+  ice3.update(T3);
+  light(iceScene,iceHemi,iceSun);
+  // 차가운 안개 색으로 바꾼다(시간대의 밝기는 그대로)
+  {const c=dayTint();iceScene.background.setRGB(.56*c[0]/255,.77*c[1]/255,.82*c[2]/255);iceScene.fog.color.copy(iceScene.background)}
+  follow(dt,iceSun);
+  renderer.render(iceScene,camera);
+}
+const handles=s=>(s==="ice"&&ICE.built)||s==="out"||(s==="plaza"&&PLZ.built)||(s==="mine"&&MINE.built)||!!(CUR&&CUR.id===s);
 // 전투 중(연습·레이드 참가)에는 시점이 북쪽(2D 와 같은 방향)으로 고정된다: 분사 띠의 방향과 구르기 키가 화면과 맞아야 한다
 const fighting=()=>scene==="plaza"&&BT.on;
-const outdoor=s=>s==="out"||s==="plaza"||s==="mine";
+const outdoor=s=>s==="out"||s==="plaza"||s==="mine"||s==="ice";
 const rotates=s=>outdoor(s)&&handles(s)&&!(s==="plaza"&&BT.on);
 
 // ---------- 시점 ----------
@@ -432,6 +453,7 @@ function draw(){
   hero.g.visible=!(fight&&BT.hp>0&&BT.invul>0&&BT.roll<=0&&Math.floor(time*14)%2);   // 피격 직후 깜빡임
   if(scene==="plaza"){drawPlaza(dt);return}
   if(scene==="mine"){drawMine(dt);return}
+  if(scene==="ice"){drawIce(dt);return}
   if(scene!=="out"){view.sig=null;view.fresh=true;view.faceDir=-1;drawRoom(dt);return}   // 실내는 정면 고정
   if(hero.g.parent!==scene3)scene3.add(hero.g);
   animate(dalton,D.x,D.y,D.dir,D.moving,dt,T3+1);
@@ -449,4 +471,4 @@ function project(wx,wy,h=0){pv.set(wx/16,h,wy/16).applyMatrix4(camera.matrixWorl
 function show(on){const d=on?"block":"none";if(!on)campill.style.display="none";if(el.style.display!==d){el.style.display=d;if(on)snap=true}
   if(on){const s=cv.style;el.style.width=s.width||"960px";el.style.height=s.height||"600px";el.style.transform=s.transform||""}}
 window.VIEW3D={draw,project,show,handles,rotates,steer,release,toggleLock,view,renderer,camera};
-toast("🏝️ 3D 보기(시험 단계): 본섬·채굴섬·실내·광장·레이드 전투가 3D예요. 휠로 확대·축소, V 시점 고정.",4500);
+toast("🏝️ 3D 보기(시험 단계): 본섬·채굴섬·얼음섬·실내·광장·레이드 전투가 3D예요. 휠로 확대·축소, V 시점 고정.",4500);
