@@ -26,20 +26,37 @@ export function makeIce3(scene,k){
   const slab=(q,top,depth,color,bevel=0)=>{const sh=new THREE.Shape(q.map(([x,y])=>new THREE.Vector2(x,y)));
     const geo=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:bevel>0,bevelThickness:bevel,bevelSize:bevel,bevelOffset:-bevel,bevelSegments:2});geo.rotateX(Math.PI/2);
     part(ground,geo,color,[0,top-bevel,0],null,false)};
-  loops.forEach((pts,i)=>{const q=round(pts);
-    slab(offset(q,.2),0,.2,"#eefbfb",.06);
-    slab(offset(q,.3),-.24,.46,"#a9e4e2",.08);
-    slab(offset(q,.14),-.7,.8+(i%3)*.12,"#74c4ca");
-    slab(offset(q,-.55),-1.4,1,"#5aaab6",.2)});
-  // 눈 위에 얇게 덮는 다져진 길과 얼어붙은 못
-  for(const q of trace((x,y)=>at(x,y)===T.PATH))slab(offset(round(q),.08),.008,.05,"#dcf0f3");
+  // 빙산: 눈 덮개 아래로 각진 얼음 절벽이 내려가고, 물속에는 섬마다 큰 얼음 덩어리가 잠겨 있다
+  let fs=97;const fr=()=>(fs=(fs*16807)%2147483647)/2147483647;
+  const faceted=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide});
+  // rings: [{y, color, pts:[[x,z]...]}] 를 위에서 아래로 이어 각진 벽을 만든다
+  const wall=rings=>{const pos=[],col=[];const push=(p,y,c)=>{pos.push(p[0],y,p[1]);col.push(c.r,c.g,c.b)};
+    for(let r=0;r+1<rings.length;r++){const A=rings[r],B=rings[r+1],ca=new THREE.Color(A.color),cb=new THREE.Color(B.color),n=A.pts.length;
+      for(let i=0;i<n;i++){const j=(i+1)%n,s=.92+fr()*.16,c1=ca.clone().multiplyScalar(s),c2=cb.clone().multiplyScalar(s);
+        push(A.pts[i],A.y[i],c1);push(B.pts[i],B.y[i],c2);push(A.pts[j],A.y[j],c1);
+        push(A.pts[j],A.y[j],c1);push(B.pts[i],B.y[i],c2);push(B.pts[j],B.y[j],c2)}}
+    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
+    const m=new THREE.Mesh(g,faceted);m.receiveShadow=true;scene.add(m)};
+  loops.forEach(pts=>{const q=round(pts);
+    slab(offset(q,.2),0,.2,"#f4fdfd",.08);
+    slab(offset(q,.3),-.2,.2,"#d2f4f2",.08);
+    const few=q.filter((_,i)=>i%5===0),ring=(d,y,j,color)=>{const o=offset(few,d);return{color,pts:o.map(([x,z])=>[x+(fr()-.5)*j,z+(fr()-.5)*j]),y:o.map(()=>y+(fr()-.5)*j*.5)}};
+    wall([ring(.24,-.34,0,"#bdefec"),ring(.55,-1.05,.45,"#93dcdc"),ring(.2,-1.9,.5,"#6cc4cc"),ring(-.5,-2.7,.6,"#4a9fae")])});
+  for(const[cx,cy,rx,ry]of ICE_FLOES){const n=14,turn=fr();
+    const ring=(f,y,j,color)=>{const p=[],h=[];for(let i=0;i<n;i++){const a=(i+turn)/n*6.2832,w=f*(1+(fr()-.5)*j);p.push([cx+Math.cos(a)*rx*w,cy+Math.sin(a)*ry*w]);h.push(y+(fr()-.5)*.6)}return{color,pts:p,y:h}};
+    wall([ring(.8,-1.2,.08,"#8fdada"),ring(.98,-2.9,.28,"#62bcc8"),ring(.68,-4.8,.4,"#3f8f9f"),ring(.12,-7,.5,"#2c6a7a")])}
+  // 눈 위에 얇게 덮는 얼어붙은 못
   for(const q of trace((x,y)=>at(x,y)===T.POND)){const r=round(q);slab(offset(r,.22),.016,.05,"#c3e8ee");slab(offset(r,0),.026,.05,"#6fb4cc")}
   for(let y=0;y<ICH;y++)for(let x=0;x<ICW;x++){
     const t=at(x,y),cx=x+.5,cz=y+.5,h=hh(x,y,71);
     if(t===T.SNOW&&h%17===3&&[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>at(x+a,y+b)===T.WATER))part(ground,ROCK,"#c9f1ee",[cx,-.4,cz],[.44,.34,.44],false);
   }
   bake(ground,scene);
-  const sea=part(scene,new THREE.PlaneGeometry(260,260),"#3f7c89",[ICW/2,-1.7,ICH/2],null,false);sea.rotation.x=-Math.PI/2;
+  const sea=new THREE.Mesh(new THREE.PlaneGeometry(260,260),new THREE.MeshLambertMaterial({color:"#4f93a2",transparent:true,opacity:.58,depthWrite:false}));sea.position.set(ICW/2,-1.7,ICH/2);sea.rotation.x=-Math.PI/2;sea.receiveShadow=true;scene.add(sea);
+  // 못 둘레의 각진 얼음 바위 띠: 걷는 칸을 가리지 않게 못 안쪽에 세운다
+  {const tones=["#bfe2ea","#a6d2de","#d6f0f3","#93c4d4"].map(c=>M(c,{flatShading:true})),rock=new THREE.DodecahedronGeometry(1,0);
+    for(const loop of trace((x,y)=>at(x,y)===T.POND)){const q=offset(round(loop),-.22);
+      for(let i=0;i<q.length;i+=4){const[x,z]=q[i],h=.22+fr()*.42,m=part(ground,rock,tones[(i/4)%4|0],[x+(fr()-.5)*.15,h*.45,z+(fr()-.5)*.15],[.3+fr()*.18,h,.3+fr()*.18]);m.rotation.set(fr()*.3,fr()*6.3,fr()*.3)}}}
   // 빙산 주위를 떠다니는 납작한 얼음 조각
   const floes=[];
   for(let y=-3;y<ICH+4;y++)for(let x=-4;x<ICW+4;x++){const h=hh(x+9,y+9,75);
@@ -51,7 +68,7 @@ export function makeIce3(scene,k){
     loops.forEach(pts=>pts.forEach((p,i)=>{if(i%11!==4)return;const a=pts[(i+pts.length-1)%pts.length],b=pts[(i+1)%pts.length],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;
       for(let j=0;j<4;j++){const d=.9+r()*1.8,x=p[0]+dy/l*d+(r()-.5)*1.6,z=p[1]-dx/l*d+(r()-.5)*1.6;
         if(at(Math.floor(x),Math.floor(z))!==T.WATER||(x>38.5&&x<43.5&&z>29&&z<38))continue;
-        const sz=.14+r()*.34,m=part(scene,shard[j%3],"#d8f4f4",[x,-1.6,z],[sz,.12,sz*(.6+r()*.5)],false);m.rotation.y=r()*6;floes.push(m)}}))}
+        const sz=.2+r()*.6,m=part(scene,shard[j%3],"#d8f4f4",[x,-1.6,z],[sz,.12,sz*(.6+r()*.5)],false);m.rotation.y=r()*6;floes.push(m)}}))}
   const ls={pine:[],boulder:[],flower:[],drift:[],grass:[]};
   let seed=31;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
   for(const o of ICE.objs){const x=o.tx+.5,z=o.ty+.6,h=hh(o.tx,o.ty,74),r=rnd()*6.28,s=.85+rnd()*.3;
