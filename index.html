@@ -4156,7 +4156,7 @@ function buildIceOnce(){
   scatter(16,(x,y)=>ic("pine",x,y,{v:Math.floor(rnd()*3)}),true);
   // 소품: 연구 오두막, 천막 가게, 상자·통, 보물 상자, 마른 나무와 마른 풀 (막히는 것은 주변이 빈 자리에만 놓는다)
   const prop_=(sub,x,y,w=1,h=1)=>{for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(Tl[idx(x+i,y+j)]!==T.SNOW||used[idx(x+i,y+j)])return;add({k:"ic",sub,tx:x,ty:y,tw:w,th:h,sy:(y+h)*16})};
-  prop_("cabin",32,2,3,2);prop_("stall",5,18,2,1);prop_("chest",16,18);prop_("barrel",37,29);prop_("crate",38,28);prop_("crate",10,19);prop_("barrel",4,22);
+  prop_("cabin",32,2,3,2);prop_("fire",36,4);prop_("fire",20,12);prop_("stall",5,18,2,1);prop_("chest",16,18);prop_("barrel",37,29);prop_("crate",38,28);prop_("crate",10,19);prop_("barrel",4,22);
   for(const[x,y]of[[8,5],[11,4],[15,4],[29,7],[41,13],[5,9]])prop_("bare",x,y);
   for(const[x,y]of[[7,6],[9,5],[13,4],[17,5],[19,8],[21,13],[33,12],[36,13],[43,15],[18,19],[4,23],[31,7],[39,6]])if(Tl[idx(x,y)]===T.SNOW&&!used[idx(x,y)])ic("grass",x,y,{},false);
   scatter(26,(x,y)=>ic("flower",x,y,{},false),false);
@@ -4224,6 +4224,7 @@ function drawIceObj(o){
   else if(o.sub==="flower"){if(h%2)return;R(x+7,y+9,1,4,"#5f9a7a");R(x+6,y+7,3,3,"#f2c94c");R(x+7,y+8,1,1,"#fff6c8")}
   else if(o.sub==="drift"){R(x+3,y+11,9,2,"#d3eef1");R(x+5,y+9,5,2,"#fbffff")}
   else if(o.sub==="cabin"){R(x+1,y+29,48,4,"rgba(60,120,140,.25)");R(x+2,y+8,44,22,"#b5523a");for(let i=6;i<44;i+=6)R(x+i,y+8,1,22,"#96402e");R(x-1,y,50,9,"#f4fdfd");R(x+2,y-3,44,4,"#dff2f5");R(x+9,y+15,9,8,"#bfe6ff");R(x+30,y+15,9,8,"#bfe6ff");R(x+20,y+17,8,13,"#6a3a28");R(x+37,y-9,5,8,"#7a5238");labels.push([x+24,y-10,"연구 오두막"])}
+  else if(o.sub==="fire"){R(x+1,y+12,15,3,"rgba(60,120,140,.25)");R(x+3,y+10,10,3,"#6a4424");R(x+5,y+8,6,3,"#8a5a34");const fl=Math.floor(time*6)%2;R(x+6,y+3-fl,4,7+fl,"#ff9a3a");R(x+7,y+1-fl,2,6+fl,"#ffd860");R(x+7,y+5,2,3,"#fff4c8")}
   else if(o.sub==="stall"){R(x+1,y+12,30,4,"rgba(60,120,140,.25)");R(x+3,y-2,2,16,"#8a5a34");R(x+27,y-2,2,16,"#8a5a34");R(x,y-7,32,7,"#e8c860");for(let i=0;i<32;i+=8)R(x+i,y-7,4,7,"#f6e29a");R(x+3,y+7,26,6,"#b07a4a");R(x+7,y+3,5,4,"#6fd0ea");R(x+18,y+4,6,3,"#d9a56a")}
   else if(o.sub==="crate"){R(x+1,y+12,15,3,"rgba(60,120,140,.25)");R(x+2,y+2,12,12,"#c8915a");R(x+2,y+2,12,2,"#e0b078");R(x+2,y+7,12,1,"#8a5a34");R(x+7,y+2,2,12,"#8a5a34")}
   else if(o.sub==="barrel"){R(x+2,y+12,13,3,"rgba(60,120,140,.25)");R(x+3,y+2,10,12,"#a8663a");R(x+4,y+1,8,2,"#c88a58");R(x+3,y+4,10,1,"#5b4636");R(x+3,y+10,10,1,"#5b4636")}
