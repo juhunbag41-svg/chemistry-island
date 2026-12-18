@@ -1864,6 +1864,7 @@ function drawLights(){
   for(const b of BLD){if(!vis(b))continue;const x=b.tx*16,y=b.ty*16;
     for(const wx of[x+12,x+52]){R(wx-3,y+35,22,20,`rgba(255,170,70,${(.05*n).toFixed(3)})`);R(wx-1,y+37,18,16,`rgba(255,190,90,${(.07*n).toFixed(3)})`)}
     R(x+22,y+52,36,22,`rgba(255,180,80,${(.05*n).toFixed(3)})`)}
+  for(const m of clearMarks()){const cx=m.tx*16+8,cy=m.ty*16+2;disc(cx,cy,14,`rgba(255,170,80,${(.05*n).toFixed(3)})`);disc(cx,cy,8,`rgba(255,195,100,${(.08*n).toFixed(3)})`)}   // 승리 등불의 밤 불빛
   for(const p of S.placed)if(p.id==="saltlamp"){const cx=p.tx*16+8,cy=p.ty*16+8;disc(cx,cy,16,`rgba(255,170,80,${(.05*n).toFixed(3)})`);disc(cx,cy,10,`rgba(255,185,90,${(.07*n).toFixed(3)})`);disc(cx,cy,5,`rgba(255,205,120,${(.1*n).toFixed(3)})`)}
   if(LIGHT_PLAYER){for(const[px,py,r]of[[P.x,P.y-8,24],[D.x,D.y-8,18]]){if(scene!=="out")continue;disc(px,py,r,`rgba(255,200,120,${(.04*n).toFixed(3)})`);disc(px,py,Math.round(r*.6),`rgba(255,210,140,${(.05*n).toFixed(3)})`)}}
   g.globalCompositeOperation="source-over";
@@ -3340,6 +3341,12 @@ function raidRecordHtml(){
 }
 // ----- 클리어 뒤 섬의 변화·기념 꾸미기 -----
 const RAID_GIFTS={2:"steamlamp",4:"gaugepost",7:"fireworkfountain"};   // 레이드 누적 클리어 횟수 → 기념 꾸미기
+// 클리어 횟수에 맞는 기념 꾸미기 중 아직 못 받은 것을 모두 준다(예전에 이미 여러 번 클리어한 저장 데이터도 한 번에 받는다). 받은 목록은 S.flags.giftGot 에 남긴다.
+function grantRaidGifts(){
+  const w=S.flags.raidWins|0,got=S.flags.giftGot||(S.flags.giftGot={}),out=[];
+  for(const at of Object.keys(RAID_GIFTS).map(Number).sort((a,b)=>a-b)){const id=RAID_GIFTS[at];if(at<=w&&!got[id]){got[id]=1;give(id,1);out.push(id)}}
+  return out;
+}
 function nextRaidGift(){const w=S.flags.raidWins|0,at=Object.keys(RAID_GIFTS).map(Number).sort((a,b)=>a-b).find(n=>n>w);return at?{at,id:RAID_GIFTS[at]}:null}
 // 레이드를 한 번이라도 이긴 섬은 광장 입구 근처에 승리 등불이 켜진다(1번: 2개, 3번: 4개, 6번: 6개). 걷는 데는 방해되지 않는 장식이다.
 let _cmSpots=null;
@@ -3552,7 +3559,7 @@ function raidOnState(r){
         const N=r.N,base=60+20*N,first=(S.flags.raidWins|0)===0?RAID_FIRST_BONUS:0,k=raidTodayCount(),mult=raidMult(k),cK=BT.rseq===r.seq?BT.kills:0,cH=BT.rseq===r.seq?Math.round(BT.bossHits):0,combat=Math.round(Math.min(BT_BONUS_CAP,Math.floor((cK+cH)/BT_BONUS_PER))*mult),gain=Math.round(base*mult)+first+combat;   // 전투 보너스: (몬스터 처치 + 정령 타격) 4번당 1코인(최대 20), 반복 보상과 같이 줄어든다
         const secs=r.start?Math.max(1,Math.round((r.t0-r.start)/1000)):0,key="n"+N,best=S.flags.raidBest||{},prev=best[key]||0,newBest=secs>0&&(!prev||secs<prev);
         S.coins+=gain;S.flags.raidWins=(S.flags.raidWins|0)+1;S.flags.raidDay=raidDayKey();S.flags.raidToday=k+1;
-        const gift=RAID_GIFTS[S.flags.raidWins];if(gift)give(gift,1);   // 정해진 클리어 횟수마다 기념 꾸미기를 하나 준다(레이드마다 한 번만 지급되는 이 블록 안이라 중복되지 않는다)
+        const gifts=grantRaidGifts(),gift=gifts[0];   // 정해진 클리어 횟수마다 기념 꾸미기를 준다(레이드마다 한 번만 지급되는 이 블록 안이고, 받은 것은 저장에 남겨 중복되지 않는다)
         if(newBest)S.flags.raidBest=Object.assign({},best,{[key]:secs});
         RD.reward={seq:r.seq,gain,base,first,combat,cK,cH,mult,k:k+1,secs,newBest,prev,gift};
         toast(`🎉 레이드 클리어! 🪙 ${gain} 코인${first?` (첫 클리어 +${first})`:""}${mult<1?` · 오늘 ${k+1}번째라 ${Math.round(mult*100)}%`:""}${secs?`\n⏱ ${fmtSecs(secs)}${newBest?" 🏆 새 기록!":""}`:""}`,6000);
@@ -4466,6 +4473,7 @@ function startGame(loaded,opt){
   setTimeout(()=>$("hint").style.opacity=.55,15000);
   if(!loaded&&opt){beginIntro();return}   // 새 게임: 컷신 → 광장 튜토리얼
   scene="out";CUR=null;camSnap();updateHud();
+  if(loaded){const gs=grantRaidGifts();if(gs.length){save();setTimeout(()=>toast("🎁 레이드 기념 꾸미기를 받았어요!\n"+gs.map(id=>ITEMS[id].e+" "+ITEMS[id].n).join(" · ")+"\n보관함(I)에서 섬에 놓을 수 있어요.",5200),5200)}}   // 이전에 이미 달성한 기념 보상 따라잡기
   toast(loaded?"다시 돌아왔어요! 섬이 반겨 주네요.":"🏝️ 섬에 도착했어요!\n서쪽 연구 공간에 있는 돌턴 박사에게 말을 걸어 보세요. (E)",5000);
 }
 initSetup();
