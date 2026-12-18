@@ -486,7 +486,17 @@ function buildPlaza3(){
     else if(o.k==="tuft")ls.peb.push([x,z,s,r]);
     else if(o.k==="pflower")(o.c%2?ls.ember:ls.crys).push([x,z,s,r]);
     else if(o.k==="flag"){part(still,CYL,iron,[x,.9,z],[.05,1.8,.05]);part(still,SPH,tealMat,[x,1.86,z],[.1,.1,.1],false);flagList.push(part(plzScene,BOX,o.c%4===1?"#b5653f":"#1f6f78",[x+.3,1.5,z],[.5,.3,.04]))}
-    else if(o.k==="notice"||o.k==="booth")prop(o,still);
+    else if(o.k==="booth"){const g=group(o.tx+1,0,o.ty+.5,still);
+      part(g,BOX,iron,[0,.38,.1],[1.9,.76,.7]);part(g,BOX,copper,[0,.78,.1],[2,.08,.8]);
+      for(const sx of[-.92,.92])part(g,CYL,iron,[sx,1.1,-.2],[.05,2.2,.05]);
+      const aw=part(g,BOX,copper,[0,2.1,.05],[2.15,.07,1.1]);aw.rotation.x=.28;
+      for(let i=-2;i<=2;i+=2)part(g,BOX,"#1f6f78",[i*.38,2.12,.07],[.38,.075,1.12]).rotation.x=.28;
+      for(let i=0;i<4;i++)part(g,SPH,i%2?"#46e6d6":"#ff9a4a",[-.7+i*.47,.98,.1],[.13,.17,.13],false);
+      part(g,SPH,tealMat,[0,1.9,.62],[.1,.1,.1],false)}
+    else if(o.k==="notice"){const g=group(o.tx+1,0,o.ty+.5,still);
+      for(const sx of[-.8,.8])part(g,CYL,iron,[sx,.7,0],[.06,1.4,.06]);
+      part(g,BOX,copper,[0,1.15,0],[1.8,.9,.08]);part(g,BOX,"#232a45",[0,1.15,.05],[1.66,.76,.04]);
+      part(g,BOX,tealMat,[0,1.15,.075],[1.3,.05,.01],false);part(g,BOX,crackMat,[0,.98,.075],[1.0,.04,.01],false);part(g,BOX,crackMat,[0,1.32,.075],[.7,.04,.01],false)}
   }
   const mk=f=>{const g=new THREE.Group();f(g);return g};
   const proto={
