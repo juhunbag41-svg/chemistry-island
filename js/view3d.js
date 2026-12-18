@@ -56,7 +56,10 @@ for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
   if(t===T.WATER)continue;
   if(t===T.RIVER||t===T.POND){part(land,BOX,"#b8905e",[cx,-.65,cz],[1,.5,1],false);part(water,BOX,M(t===T.POND?"#bfeaf8":"#4fc0ea",{transparent:true,opacity:.88}),[cx,-.2,cz],[1,.12,1],false);continue}
   if(t===T.BRIDGE){part(land,BOX,"#b8905e",[cx,-.65,cz],[1,.5,1],false);part(water,BOX,M("#4fc0ea",{transparent:true,opacity:.88}),[cx,-.2,cz],[1,.12,1],false);
-    const ok=new THREE.Group();part(bridge,BOX,"#b57b45",[cx,-.06,cz],[.96,.12,1]);part(bridge,BOX,"#8a5a34",[cx,.1,y%2?cz+.46:cz-.46],[1,.2,.08]);
+    const ok=new THREE.Group();for(let i=0;i<4;i++)part(bridge,BOX,i%2?"#b57b45":"#c48a52",[cx-.375+i*.25,-.06,cz],[.23,.12,1]);
+    for(const sd of[-1,1]){const rz=cz+sd*.46;part(bridge,BOX,"#8a5a34",[cx,.3,rz],[1,.07,.07]);part(bridge,BOX,"#8a5a34",[cx,.16,rz],[1,.05,.05]);part(bridge,BOX,"#6a4424",[cx-.45,.14,rz],[.1,.4,.1]);
+      if(x%3===0){part(bridge,CYL,"#4a4a50",[cx-.45,.5,rz],[.03,.3,.03]);part(bridge,SPH,lampMat,[cx-.45,.68,rz],[.1,.12,.1])}}
+    part(bridge,BOX,"#6a4424",[cx,-.2,cz-.4],[1,.1,.1]);part(bridge,BOX,"#6a4424",[cx,-.2,cz+.4],[1,.1,.1]);
     part(bridgeBroken,BOX,"#8a6a4a",[cx+(rnd()-.5)*.4,-.14,cz+(rnd()-.5)*.3],[.35,.08,.5]);continue}
   const c=COL[t]||COL[T.GRASS];
   part(land,BOX,c[(x*374+y*91+(x*y)%5)%7<2?1:0],[cx,-.08,cz],[1.002,.16,1.002],false);
@@ -140,11 +143,6 @@ for(const o of OUT.objs){const x=o.tx+.5,z=o.ty+.6,r=rnd()*6.28,s=.86+rnd()*.24;
   else if(o.k==="tuft")lists.tuft.push([x,z,s,r]);
   else if(o.k==="pflower")lists.fl[o.c%4].push([x,z,s,r]);
   else if(o.k==="bld")house(o.b);
-  if(o.k==="bld"){const g=group(o.b.tx,0,o.b.ty,statics);
-    // 집 옆 가로등(밤에 불이 켜진다)과 화단 꽃
-    const lx=5.75,lz=4.5;part(g,CYL,"#3e434b",[lx,.9,lz],[.06,1.8,.06],false);part(g,CYL,"#3e434b",[lx,.1,lz],[.18,.2,.18],false);
-    part(g,BOX,"#3e434b",[lx,1.85,lz],[.3,.06,.3],false);part(g,SPH,lampMat,[lx,1.68,lz],[.2,.26,.2],false);
-    for(let i=0;i<5;i++){const c=["#ff7b9c","#ffd84a","#ffffff","#b48aff","#ff9a3a"][(i+o.b.tx)%5];part(g,SPH,c,[.2+i*.22,.22,4.35+((i*7)%3)*.12],[.11,.11,.11],false);part(g,CYL,"#4fb040",[.2+i*.22,.1,4.35+((i*7)%3)*.12],[.02,.2,.02],false)}}
   else if(o.k==="node")dynNodes.push(nodeMesh(o.n));
   else if(o.k==="flag"){part(statics,CYL,"#8a6a3a",[x,.8,z],[.05,1.6,.05]);flags.push(part(scene3,BOX,["#f5a0ae","#facc56","#5e94cd","#5d9d5b","#9c82c9"][(o.c/2|0)%5],[x+.3,1.4,z],[.55,.36,.05]))}
   else prop(o);
@@ -176,6 +174,10 @@ function house(b){const g=group(b.tx,0,b.ty,statics),id=b.id,
   const win=(x,w=.95,h=.75,y=1.15)=>{part(g,BOX,"#ffffff",[x,y,3.02],[w,h,.06]);part(g,BOX,winMat,[x,y,3.05],[w-.15,h-.15,.04]);part(g,BOX,"#e8e2d6",[x,y-h/2-.05,3.07],[w+.15,.07,.12],false)};
   const shut=(x,d=.62,y=1.15,c=roofDark)=>{for(const s of[-1,1])part(g,BOX,c,[x+s*d,y,3.04],[.2,.75,.05],false)};
   const boxes=(xs,z=3.55)=>{for(const x of xs){part(g,BOX,"#b07a4a",[x,.16,z],[.6,.3,.4]);part(g,BALL,"#4fb040",[x,.45,z],[.28,.22,.22])}};
+  // 집 옆 가로등(밤에 불이 켜진다)과 화단 꽃
+  {const lx=5.75,lz=4.5;part(g,CYL,"#3e434b",[lx,.9,lz],[.06,1.8,.06],false);part(g,CYL,"#3e434b",[lx,.1,lz],[.18,.2,.18],false);
+    part(g,BOX,"#3e434b",[lx,1.85,lz],[.3,.06,.3],false);part(g,SPH,lampMat,[lx,1.68,lz],[.2,.26,.2],false);
+    for(let i=0;i<5;i++){const c=["#ff7b9c","#ffd84a","#ffffff","#b48aff","#ff9a3a"][(i+b.tx)%5];part(g,SPH,c,[.2+i*.22,.22,4.35+((i*7)%3)*.12],[.11,.11,.11],false);part(g,CYL,"#4fb040",[.2+i*.22,.1,4.35+((i*7)%3)*.12],[.02,.2,.02],false)}}
   if(id==="home"){
     // 내 집: 사방 처마의 아늑한 오두막 + 앞 베란다 + 다락 창
     part(g,BOX,roofDark,[2.5,H-.01,1.5],[5.36,.1,3.6],false);
