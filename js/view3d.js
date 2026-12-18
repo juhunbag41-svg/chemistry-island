@@ -990,4 +990,4 @@ function project(wx,wy,h=0){pv.set(wx/16,h,wy/16).applyMatrix4(camera.matrixWorl
 function show(on){const d=on?"block":"none";if(!on)campill.style.display="none";if(el.style.display!==d){el.style.display=d;if(on)snap=true}
   if(on){const s=cv.style;el.style.width=s.width||"960px";el.style.height=s.height||"600px";el.style.transform=s.transform||""}}
 window.VIEW3D={draw,project,show,handles,rotates,steer,release,tank,tankTurn,tankMove,fwdDir,toggleLock,view,renderer,camera};
-toast("🏝️ 3D 보기(시험 단계): 본섬·채굴섬·얼음섬·실내·광장·레이드 전투가 3D예요. 휠로 확대·축소, V 시점 고정.",4500);
+toast("🏝️ 3D 보기예요. 휠로 확대·축소, V 시점 고정. (2D 로 보려면 주소 뒤에 ?3d=0)",4500);

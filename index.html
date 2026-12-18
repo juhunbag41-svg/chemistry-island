@@ -4660,8 +4660,8 @@ addEventListener("resize",fit);fit();
 buildTiles();buildOut();buildInts();
 try{buildTilesV2();buildGround()}catch(e){GROUND=null;console.warn("지면 캐시 생성 실패, 기존 타일 렌더링으로 대체합니다:",e)}
 loadSprites();
-// 3D 보기(시험 단계): ?3d=1 일 때만 불러온다. 실패하면 2D 화면 그대로 쓴다.
-if(/[?&]3d=1\b/.test(location.search))import("./js/view3d.js").then(()=>document.documentElement.classList.add("view3d")).catch(e=>{console.warn("3D 보기를 불러오지 못했습니다:",e);setTimeout(()=>toast("3D 보기를 불러오지 못해 2D 화면으로 진행해요. (인터넷 연결 확인)",5000),800)});
+// 3D 보기: 기본으로 켠다. 주소 뒤에 ?3d=0 을 붙이면 2D 화면 그대로 쓴다. 불러오기에 실패해도 2D 로 진행한다.
+if(!/[?&]3d=0\b/.test(location.search))import("./js/view3d.js").then(()=>document.documentElement.classList.add("view3d")).catch(e=>{console.warn("3D 보기를 불러오지 못했습니다:",e);setTimeout(()=>toast("3D 보기를 불러오지 못해 2D 화면으로 진행해요. (인터넷 연결 확인)",5000),800)});
 function startGame(loaded,opt){
   $("start").style.display="none";started=true;
   if(!loaded){S=newState();P.x=START_POS[0];P.y=START_POS[1];D.x=13*16+8;D.y=23*16+12;if(opt){S.flags.nick=opt.nick;S.shirt=opt.shirt}}
