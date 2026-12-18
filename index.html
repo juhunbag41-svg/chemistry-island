@@ -294,7 +294,7 @@ const ITEMS={
  sand:{n:"모래",e:"🏖️",p:1,d:"해변에서 판 고운 모래. 유리병의 재료."},
  stick:{n:"나뭇가지",e:"🪵",p:2,d:"나무를 흔들면 떨어진다. 제작 재료."},
  ironore:{n:"철광석",e:"🪨",p:6,d:"산화 철이 많이 든 붉은 돌. 채굴섬의 채석장에서 캔다. 철은 이 광석에서 산소를 떼어 내(환원) 얻는다."},
- starore:{n:"별빛 광석",e:"✨",p:20,d:"밤하늘처럼 반짝이는 게임 속 가상의 광물. 채굴섬의 수정 동굴 입구에서 캐거나, 유물의 연대를 아주 정확하게 알아내면 받는다."},
+ starore:{n:"별빛 광석",e:"✨",p:20,d:"밤하늘처럼 반짝이는 게임 속 가상의 광물. 채굴섬 수정 동굴 안쪽에서 캐거나, 유물의 연대를 아주 정확하게 알아내면 받는다."},
  iron:{n:"철",e:"🔩",p:15,d:"철광석의 산화 철에서 산소를 떼어 내(환원) 얻은 철. 용광로에서는 숯(탄소)에서 생긴 일산화 탄소가 산소를 가져간다: Fe₂O₃ + 3CO → 2Fe + 3CO₂."},
  sword_iron:{n:"철검",e:"🗡️",p:60,atk:1,d:"철로 만든 검."},
  sword_star:{n:"별빛 검",e:"⚔️",p:120,atk:2,d:"별빛 광석을 섞어 벼린 검."},
@@ -353,7 +353,8 @@ const CONCEPTS={
  cold:{t:"추위와 감기",x:"감기는 바이러스에 감염되어 걸리는 병이고, 추위 자체가 원인은 아니다. 다만 몸이 차가워지면 코와 목의 방어 작용이 약해져 바이러스에 지기 쉬워진다. 게임의 감기약은 가상의 약이며, 실제 감기는 쉬면서 증상을 돌본다."},
  oxidation:{t:"철의 산화와 발열",x:"철이 산소와 만나 녹스는 반응(산화)은 열을 내는 발열 반응이다. 손난로는 철을 가루로 만들어 공기와 닿는 면적을 넓히고, 소금물로 반응을 빠르게 해 짧은 시간에 따뜻해진다."},
  freezing:{t:"어는점 내림",x:"물에 다른 물질이 녹으면 순수한 물(0 °C)보다 낮은 온도에서 언다. 그래서 눈에 소금을 뿌리면 영하에서도 녹는다. 소금(NaCl)은 Na⁺·Cl⁻ 두 입자로 나뉘어 효과가 크다. 다만 아주 추우면(약 −21 °C 아래) 소금으로는 녹지 않는다."},
- halflife:{t:"반감기와 연대 측정",x:"방사성 탄소(C-14)는 약 5730년마다 절반으로 줄어든다. 생물은 죽은 뒤 C-14를 새로 받아들이지 않으므로, 남은 비율로 나무·뼈·천 같은 유물의 연대를 알 수 있다. t = 5730 × log₂(100 ÷ 남은 %). 금속이나 돌에는 이 방법을 쓸 수 없다."}
+ halflife:{t:"반감기와 연대 측정",x:"방사성 탄소(C-14)는 약 5730년마다 절반으로 줄어든다. 생물은 죽은 뒤 C-14를 새로 받아들이지 않으므로, 남은 비율로 나무·뼈·천 같은 유물의 연대를 알 수 있다. t = 5730 × log₂(100 ÷ 남은 %). 금속이나 돌에는 이 방법을 쓸 수 없다."},
+ solubility:{t:"용해도와 결정 석출",x:"용해도는 일정한 온도에서 용매 100 g에 최대로 녹는 용질의 g 수다. 고체는 대체로 온도가 높을수록 용해도가 커서, 뜨거울 때 많이 녹인 용액(포화)을 식히면 용해도를 넘는 만큼이 결정으로 석출된다. 설탕(자당)은 온도에 따라 용해도가 크게 변해 식히면 결정이 잘 나오지만, 소금(NaCl)은 거의 변하지 않아 물을 증발시켜야 결정을 얻는다."}
 };
 // ----- 유물(채굴섬 발굴터) : org=생물에서 온 것(C-14 로 잴 수 있음) -----
 const RELICS={
@@ -1205,6 +1206,48 @@ function winHeatPack(){
     b.append(el("div","note","⚠ 게임 속 이론 모형이에요. 실제 산화 칼슘은 피부와 눈에 위험하니 직접 만들지 마세요. 전달 비율(70%·35%)은 비교용 값이에요."));
   },620);
 }
+// ----- 수정 동굴의 결정 연못: 용해도와 결정 석출 실험(재료를 쓰지 않는 모형 실험) -----
+// 용해도(g/물 100 g): 0·20·40·60·80·100 °C 값(교과서·CRC 표의 반올림 값). 사이 온도는 직선으로 잇는다.
+const CRYS_T=[0,20,40,60,80,100],CRYS_COLD=10;
+const CRYS_SOL={sugar:{n:"설탕(자당)",e:"🍬",v:[179,204,238,287,362,487]},salt:{n:"소금(NaCl)",e:"🧂",v:[35.7,35.9,36.4,37.1,38.0,39.2]}};
+const crysSol=(id,T)=>{const v=CRYS_SOL[id].v;let i=0;while(i<4&&T>CRYS_T[i+1])i++;const f=(T-CRYS_T[i])/20;return v[i]+(v[i+1]-v[i])*f};
+const CR={id:"sugar",g:12,T:80,last:null};   // g 는 20 g 단위 칸 수
+function crysRun(){
+  const g=CR.g*20,S1=crysSol(CR.id,CR.T),S2=crysSol(CR.id,CRYS_COLD),dissolved=Math.min(g,S1),leftHot=Math.max(0,g-S1),cryst=Math.max(0,dissolved-S2);
+  return{g,S1,S2,dissolved,leftHot,cryst,still:dissolved-cryst};
+}
+function winCrystalPond(){
+  openWin("💧 결정 연못 — 용해도 실험",b=>{
+    b.append(el("div","note","물 <b>100 g</b>을 야영지 화로로 데워 시료를 녹인 뒤, 연못 물(<b>10 °C</b>)에 담가 식혀요. 용해도를 넘어 녹아 있던 양은 <b>결정</b>이 돼요. (재료는 쓰지 않는 모형 실험이에요.)"));
+    const r0=el("div","row");for(const k in CRYS_SOL){const bt=el("button","btn"+(CR.id===k?" on":""),CRYS_SOL[k].e+" "+CRYS_SOL[k].n);bt.onclick=()=>{CR.id=k;CR.last=null;refreshWin()};r0.append(bt)}
+    const r1=el("div","row");r1.append(el("b","","넣을 양"),stepper(()=>CR.g,v=>CR.g=v,1,25,v=>`${v*20} g`,()=>{CR.last=null;refreshWin()}));
+    const r2=el("div","row");r2.append(el("b","","데운 물 온도"),stepper(()=>CR.T/20,v=>CR.T=v*20,1,5,v=>`${v*20} °C`,()=>{CR.last=null;refreshWin()}));
+    b.append(r0,r1,r2);
+    const go=el("button","btn on","연못에 담가 식히기");
+    go.onclick=()=>{const r=crysRun();let m;
+      if(r.cryst>=20&&CR.id==="sugar"){m="✨ 연못 바닥에 투명한 결정이 자랐어요!";if(!S.flags.crysDone){S.flags.crysDone=1;S.coins+=30;learn("solubility");m+=" 첫 성공 🪙 +30 · 도감에 ‘용해도와 결정 석출’ 기록";save()}else learn("solubility")}
+      else if(r.cryst<2)m=CR.id==="salt"?"거의 결정이 생기지 않았어요. 소금은 온도를 바꿔도 용해도가 거의 그대로예요.":"식혀도 결정이 거의 안 생겼어요. 더 뜨거운 물에 더 많이 녹여 보세요.";
+      else m="결정이 조금 생겼어요. 양이나 온도를 바꿔 비교해 보세요.";
+      CR.last={...r,id:CR.id,T:CR.T,m};refreshWin()};
+    b.append(go);
+    const L=CR.last;
+    if(L){const nm=CRYS_SOL[L.id].n,c=el("div","note");
+      c.innerHTML=`<b>${L.m}</b><br>${L.T} °C 용해도 <b>${L.S1.toFixed(0)} g</b> / 물 100 g → 녹은 양 <b>${L.dissolved.toFixed(0)} g</b>`+(L.leftHot>0?` (<b>${L.leftHot.toFixed(0)} g</b>은 뜨거울 때도 못 녹고 남음)`:" (모두 녹음)")+`<br>`
+        +`${CRYS_COLD} °C 용해도 <b>${L.S2.toFixed(0)} g</b> → 녹아 있을 수 있는 양 ${L.still.toFixed(0)} g, <b>석출된 결정 ${L.cryst.toFixed(0)} g</b><br>`
+        +`석출량 = (뜨거울 때 녹은 양) − (식은 뒤 용해도) = ${L.dissolved.toFixed(0)} − ${L.S2.toFixed(0)}`;b.append(c)}
+    const cv2=document.createElement("canvas");cv2.width=520;cv2.height=170;cv2.style.cssText="width:100%;max-width:520px;background:#fffaf0;border:1px solid #d8c7a4;border-radius:8px";
+    {const c=cv2.getContext("2d"),X0=44,X1=500,Y0=146,Y1=12,mx=500,px=T=>X0+(X1-X0)*T/100,py=v=>Y0-(Y0-Y1)*Math.min(v,mx)/mx;
+      c.font="11px sans-serif";c.strokeStyle="#e4d6b4";c.fillStyle="#6a5a3a";
+      for(const v of[0,100,200,300,400,500]){c.beginPath();c.moveTo(X0,py(v));c.lineTo(X1,py(v));c.stroke();c.fillText(v,12,py(v)+4)}
+      for(const T of CRYS_T)c.fillText(T,px(T)-6,Y0+14);c.fillText("°C",X1-8,Y0+14);c.fillText("g/100 g",X0+6,10);
+      for(const[k,col]of[["sugar","#d2557a"],["salt","#3a7bd5"]]){c.strokeStyle=col;c.lineWidth=2;c.beginPath();for(let T=0;T<=100;T+=2){const y=py(crysSol(k,T));T?c.lineTo(px(T),y):c.moveTo(px(T),y)}c.stroke();c.fillStyle=col;c.fillText(CRYS_SOL[k].n,px(k==="sugar"?52:60),py(crysSol(k,k==="sugar"?52:60))-8)}
+      c.lineWidth=1;const gx=px(CR.T),gy=py(CR.g*20);c.fillStyle="#222";c.beginPath();c.arc(gx,gy,5,0,7);c.fill();c.beginPath();c.arc(px(CRYS_COLD),py(crysSol(CR.id,CRYS_COLD)),4,0,7);c.fillStyle=CR.id==="sugar"?"#d2557a":"#3a7bd5";c.fill();
+      c.fillStyle="#222";c.fillText("● 넣은 양·데운 온도",Math.min(gx+8,X1-110),Math.max(gy-6,22))}
+    b.append(el("div","sub","용해도 곡선 (곡선 위쪽은 다 녹지 못해요)"),cv2);
+    const tb=el("div","note");tb.innerHTML="<b>용해도 표 (g/물 100 g)</b><br>온도 "+CRYS_T.join("·")+" °C<br>🍬 설탕 "+CRYS_SOL.sugar.v.join(" · ")+"<br>🧂 소금 "+CRYS_SOL.salt.v.join(" · ");b.append(tb);
+    b.append(el("div","note","⚠ 게임 속 모형이에요. 표의 값은 반올림한 값이고, 사이 온도는 직선으로 이은 근삿값이에요. 실제 결정은 불순물·식히는 속도에 따라 달라져요."));
+  },620);
+}
 function pickDeco(p){S.placed=S.placed.filter(q=>q!==p);give(p.id,1)}
 function placeDeco(id){
   const tx=Math.floor(P.x/16)+DV[P.dir][0],ty=Math.floor((P.y-4)/16)+DV[P.dir][1],t=tileAt(tx,ty);
@@ -1971,7 +2014,7 @@ function render3dIsland(){
   if(scene==="shop"){const[sx,sy]=VIEW3D.project(KEEPER.x,KEEPER.y,2);name(sx,sy,"아보가드로","#ffe8b0")}
   if(scene==="mine")for(const o of MINE.objs){const L=o.sub==="cave"?["수정 동굴",1.5,0,3.15]:o.sub==="tent"?["연구 천막",1.5,1,3]:o.sub==="post"&&o.name?[o.name,3.5,2,1.4]:null;if(!L)continue;
     const x=(o.tx+L[1])*16,y=(o.ty+L[2])*16;if(Math.hypot(x-P.x,y-P.y)<170){const[sx,sy]=VIEW3D.project(x,y,L[3]);name(sx,sy,L[0],"#fff7d6")}}
-  if(scene==="cave")for(const o of CAVE.objs){const L=o.sub==="door"?["고대 유적의 문",2.5,4,3.6]:o.sub==="tent"?["야영지",1.5,1,2.6]:o.sub==="frame"?["옛 갱도",2,2,3.4]:o.sub==="exitarch"?["동굴 밖으로",1.5,1,2.4]:null;if(!L)continue;
+  if(scene==="cave")for(const o of CAVE.objs){const L=o.sub==="door"?["고대 유적의 문",2.5,4,3.6]:o.sub==="tent"?["야영지",1.5,1,2.6]:o.sub==="frame"?["옛 갱도",2,2,3.4]:o.sub==="exitarch"?["동굴 밖으로",1.5,1,2.4]:o.sub==="labtable"?["결정 연못",.5,1,1.9]:null;if(!L)continue;
     const x=(o.tx+L[1])*16,y=(o.ty+L[2])*16;if(Math.hypot(x-P.x,y-P.y)<190){const[sx,sy]=VIEW3D.project(x,y,L[3]);name(sx,sy,L[0],"#fff7d6")}}
   if(scene==="ice"&&!S.flags.iceOpen){const x=ICE_GATE[0][0]*16+8,y=(ICE_GATE[0][1]+1)*16;if(Math.hypot(x-P.x,y-P.y)<170){const[sx,sy]=VIEW3D.project(x,y,1.9);name(sx,sy,"눈더미","#e8fbff")}}
   if(scene==="plaza"){
@@ -4290,6 +4333,8 @@ function buildCaveOnce(){
   for(let x=4;x<=8;x++)cv("fence",x,14,1,1);for(let x=12;x<=16;x++)cv("fence",x,14,1,1);for(let x=5;x<=8;x++)cv("fence",x,21,1,1);
   // 폭포(다리 아래)·출구
   cv("falls",21,19,2,3,{},false);cv("exitarch",8,29,3,2,{},false);
+  cv("labtable",15,25,1,1);
+  CAVE.inter.push({rx:15*16,ry:24*16,rw:32,rh:48,label:()=>"💧 결정 연못 (용해도 실험)",act:()=>winCrystalPond()});
   CAVE.inter.push({rx:8*16,ry:28*16+8,rw:48,rh:24,label:()=>"🌤️ 동굴 밖으로 나가기",act:()=>leaveCave()});
   // 고대 유적: 문과 기둥, 수호상, 화로, 계단, 제단, 불 켜진 아치
   cv("door",34,0,5,4,{},false);cv("pillar",32,1,1,3,{},false);cv("pillar",40,1,1,3,{},false);
@@ -4385,6 +4430,8 @@ function drawCaveObj(o){
     R(x+2,y+14,44,H-14,"#d8c7a4");R(x+2,y+14,44,2,"#b9a680");R(x+16,y+13,16,H-13,"#2a2236");R(x+14,y+13,3,H-13,"#f2e8d0");R(x+31,y+13,3,H-13,"#f2e8d0");
     cvGlow(x+24,y+24,14,"rgba(255,184,64,.12)");R(x+23,y-14,2,7,"#6a4424");R(x+25,y-14,9,5,"#58a6ff");labels.push([x+24,y-16,"야영지"]);break}
   case"crate":R(x+2,y+5,12,10,"#b98a5c");R(x+2,y+5,12,2,"#d9b080");R(x+2,y+9,12,1,"#7a5636");R(x+7,y+5,2,10,"#7a5636");R(x+2,y+15,12,1,"rgba(0,0,0,.25)");break;
+  case"labtable":cvGlow(x+8,y+6,13,"rgba(120,200,255,.18)");R(x+1,y+8,14,3,"#b98a5c");R(x+1,y+8,14,1,"#d9b080");R(x+2,y+11,2,5,"#8a5a34");R(x+12,y+11,2,5,"#8a5a34");
+    R(x+2,y+3,4,5,"rgba(160,220,255,.85)");R(x+2,y+5,4,3,"#5aa8ff");R(x+7,y+4,3,4,"rgba(255,230,170,.9)");R(x+11,y+2,3,6,"rgba(220,240,255,.8)");R(x+12,y+4,1,2,"#fff");R(x+8,y+1+(fl>0?1:0),1,1,"#fff");R(x+1,y+16,14,1,"rgba(0,0,0,.25)");break;
   case"barrel":R(x+3,y+3,10,12,"#8a5a34");R(x+3,y+6,10,1,"#4a3a2c");R(x+3,y+11,10,1,"#4a3a2c");R(x+4,y+3,2,12,"#b98a5c");R(x+3,y+15,10,1,"rgba(0,0,0,.25)");break;
   case"lantern":cvGlow(x+8,y+3,10,"rgba(255,184,64,.16)");R(x+7,y+5,2,10,"#3e434b");R(x+4,y,8,2,"#3e434b");R(x+5,y+2,6,5,"#ffe39a");R(x+6,y+3+(fl>0?1:0),4,3,"#ffb840");R(x+5,y+15,6,1,"rgba(0,0,0,.25)");break;
   case"fence":R(x,y+5,16,2,"#b98a5c");R(x,y+9,16,2,"#b98a5c");R(x,y+10,16,1,"#5b3e26");R(x+1,y+3,3,11,"#8a5a34");R(x+12,y+3,3,11,"#8a5a34");R(x+1,y+3,3,1,"#d9b080");R(x+12,y+3,3,1,"#d9b080");break;
