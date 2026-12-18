@@ -2345,7 +2345,7 @@ const BT_STG_NO={p1:1,p2:2,p3:3};
 const BT_PAT={
   p1:{first:2.3,warn:BT_CFG.hzWarn,burst:BT_CFG.hzBurst,rec:2,txt:"응축 폭발! 커지는 빨간 원 밖으로 피하세요"},
   p2:{first:2.2,warn:1.3,burst:.35,rec:2,half:14,txt:"솥뚜껑이 빛나는 지점으로 날아와요! 표시된 띠를 피하세요"},
-  p3:{first:2.9,rounds:3,tele:.6,gap:.95,rec:2,speed:62,life:3.4,n:8,txt:"분압 탄막! 파랑 → 빨강 → 노랑 순서로 날아와요"}
+  p3:{first:2.9,rounds:3,tele:.6,gap:.95,rec:2,speed:62,life:3.4,n:8,txt:"가스 구슬! 필요한 색만 줍고 나머지는 피하세요"}
 };
 const BT_P3COL=["#4aa8ff","#ff5a5a","#ffd84a"],BT_P3NAME=["파랑","빨강","노랑"];
 // 패턴 하나의 길이: activeEnd=공격이 끝나는 시각, life=회복 구간까지 포함한 전체 길이
@@ -2414,7 +2414,6 @@ function btDrop(m){
   const r=mulberry(BT.seed*31+m.n*977)();
   if(BT.raidMode){
     if(BT.stage==="p1"&&m.k!=="e"&&r<.4&&BT.capSol<BT_CFG.capSol){BT.capSol++;BT.drops.push({x:m.x,y:m.y,k:"sol",t:0})}
-    else if(BT.stage==="p3"&&(m.k==="e"||(m.k==="w"&&r<.5))&&BT.capGas<BT_CFG.capGas){BT.capGas++;BT.drops.push({x:m.x,y:m.y,k:"gas",t:0})}
     return;
   }
   if(m.k==="e"){BT.drops.push({x:m.x-4,y:m.y,k:"sol",t:0},{x:m.x+4,y:m.y,k:"gas",t:0},{x:m.x,y:m.y+4,k:"gas",t:0})}
@@ -2569,7 +2568,7 @@ function btBossProjectile(kind,tx,ty,elapsed=0,travelTime=0){
 }
 // 3단계 탄막 한 회차: 골렘에서 사방으로 n개. 회차마다 반 칸씩 돌아가서 같은 자리에 서 있으면 맞는다(규칙적으로 움직여 피한다).
 function btP3Round(idx,k,adv,N){
-  const P=BT_PAT.p3,n=Math.max(6,P.n+(N>=4?2:0)+raidDifficulty(NET.raid).bullets),base=idx*.4+k*(Math.PI/n);
+  const P=BT_PAT.p3,n=Math.max(6,P.n+(N>=4?2:0)-(N<=1?2:0)+raidDifficulty(NET.raid).bullets),base=idx*.4+k*(Math.PI/n);
   for(let i=0;i<n;i++){
     const a=base+i/n*Math.PI*2,vx=Math.cos(a)*P.speed,vy=Math.sin(a)*P.speed;
     BT.shots.push({x:BT_GOLEM[0]+vx*adv,y:BT_GOLEM[1]+10+vy*adv,vx,vy,life:P.life-adv,c:BT_P3COL[k],k,r:6});
@@ -2752,7 +2751,12 @@ function btUpdate(dt){
   for(let i=frz?-1:BT.shots.length-1;i>=0;i--){
     const s=BT.shots[i],dx=s.targetX===undefined?s.vx:s.targetX-s.x,dy=s.targetY===undefined?s.vy:s.targetY-s.y,dist=Math.hypot(dx,dy),step=Math.hypot(s.vx,s.vy)*dt;s.spin=(s.spin||0)+dt*(s.kind==="lid"?12:4);
     if(s.targetX!==undefined&&step>=dist){s.x=s.targetX;s.y=s.targetY;s.life=0}else{s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt}
-    const hit=Math.hypot(P.x-s.x,P.y-6-s.y)<(s.r||6)&&btHurt(1);
+    const near=Math.hypot(P.x-s.x,P.y-6-s.y)<(s.r||6);let hit=false;
+    if(near&&rm&&BT.stage==="p3"&&s.k!==undefined){   // 3단계 가스 구슬: 필요한 색만 줍는다. 이미 다 모은 색은 피해(하트 1)
+      if(BT.down<=0){const g_=G3[s.k],r_=NET.raid,nd=r_&&r_.p3&&r_.p3.need,got=p3Got(r_,g_)+BT.pendingGas.filter(x=>x===g_).length;
+        if(nd&&got<nd[g_]){BT.pendingGas.push(g_);btFlushPendingGas(r_);BT.gas++;hit=true;BT.fx.push({x:P.x,y:P.y-34,t:0,txt:"+"+GAS[s.k][1].split(" ")[0],col:"#b8e8ff"})}
+        else if(btHurt(1)){hit=true;BT.fx.push({x:P.x,y:P.y-34,t:0,txt:"필요 없는 구슬!",col:"#ff9a8a"})}}
+    }else hit=near&&btHurt(1);
     if(hit){BT.fx.push({x:s.x,y:s.y,t:0,vx:0,vy:-22,pop:1});if(s.kind)BT.shake=Math.max(BT.shake,s.kind==="lid"?.22:.12)}
     if(hit||s.life<=0||s.x<0||s.y<0||s.x>PW*16||s.y>PH*16){if(!hit&&s.targetX!==undefined)BT.fx.push({x:s.x,y:s.y,t:0,vx:0,vy:-16,pop:1});BT.shots.splice(i,1)}
   }
@@ -2943,6 +2947,7 @@ function btOverlay(){
     else if(BT.rec){pt="🛡 숨 돌릴 틈이에요 — 장치를 조작하세요";pc="#8ee08e"}
     else if(BT.pcol){const k=BT_P3COL.indexOf(BT.pcol);pt=`다음 탄: ${BT_P3NAME[k]} (${["동그라미","네모","십자"][k]})`;pc=BT.pcol}
     else{pt=BT.nextIn>0?`다음 공격 패턴까지 ${Math.ceil(BT.nextIn)}초 — 몬스터를 처치하고 장치를 조작하세요`:`공격 예고! 바닥 표시를 보고 피하세요`;pc="#ffad78"}
+    if(NET.raid&&NET.raid.st==="p3"&&NET.raid.p3&&NET.raid.p3.need){const nd=NET.raid.p3.need,left=G3.map((g_,i)=>`${GAS[i][1].split(" ")[0]} ${Math.max(0,nd[g_]-p3Got(NET.raid,g_))}`).join(" · ");pt=`${pt} · 남은 구슬 ${left}`}
     ctx.fillStyle=pc;ctx.strokeText(pt,cx,yBan+34);ctx.fillText(pt,cx,yBan+34);   // 안내 문구(배너) 바로 아래에 둔다
   }
   if(BT.bannerT>0){ctx.globalAlpha=Math.min(1,BT.bannerT/.5);ctx.font=`bold ${mobUI?24:30}px ${FONT}`;ctx.lineWidth=6;ctx.strokeText(BT.banner,cx,yBan);ctx.fillStyle="#ffe08a";ctx.fillText(BT.banner,cx,yBan);ctx.globalAlpha=1}
@@ -3201,6 +3206,7 @@ function need3(N,difficulty="normal",seq=0){
   out[["n2","o2","he"][v]]+=1;return out;
 }
 function use3(r){const t={n2:0,o2:0,he:0},o=(r.p3&&r.p3.use)||{};for(const k in o)for(const g_ in t)t[g_]+=o[k][g_]|0;return t}
+const p3Got=(r,g_)=>{let t=0;const sp=(r&&r.p3&&r.p3.sup)||{};for(const u in sp)t+=sp[u][g_]|0;return t};   // 팀원이 지금까지 주운 g_ 구슬 수
 const GAS=[["n2","질소 N₂","#4a7ee0"],["o2","산소 O₂","#e85a5a"],["he","헬륨 He","#e8b830"]];
 // ----- 3단계: 넣기 제안과 함께 넣기(확정) -----
 // 각자 '제안'(넣을 캡슐 수)만 적고, 누가 '함께 넣기'를 누르면 판정자가 모든 제안을 한꺼번에 넣는다.
@@ -3294,12 +3300,9 @@ function raidStart(){
 }
 function raidLose(why){const r=NET.raid;if(!r||r.st==="won"||r.st==="lost")return;raidWrite({st:"lost",t0:NET.be.now(),why})}
 function raidStartP3(r){
-  const N=r.N||1,need=need3(N,r.difficulty||"normal",r.seq),deck=[];
-  for(const g_ in need)for(let i=0;i<need[g_];i++)deck.push(g_);
-  for(let i=0;i<2;i++)deck.push(["n2","o2","he"][Math.floor(Math.random()*3)]);   // 함정용 여분 캡슐 2개
+  const N=r.N||1,need=need3(N,r.difficulty||"normal",r.seq);
   const now=NET.be.now(),ok=rMem(r).filter(u=>u===NET.uid||(NET.players[u]&&now-NET.players[u].t<STALE)).sort(),sup={};
-  ok.forEach(u=>sup[u]={n2:0,o2:0,he:0});
-  shuffle(deck).forEach((g_,i)=>sup[ok[i%ok.length]][g_]++);
+  ok.forEach(u=>sup[u]={n2:0,o2:0,he:0});   // 개정안: 기체는 날아오는 구슬을 주워서 모은다(필요한 색만)
   raidWrite({st:"p3",phase:"attack",act0:now,t0:now,boss:{stage:"p3",hp:RAID_BOSS_MAX,max:RAID_BOSS_MAX},p3:{need,sup,use:null}});
 }
 // 접속해 있는 참가자가 없어 아무도 판정하지 못하는 레이드를 정리하고, 모집 중에 오래 끊긴 참가자를 뺀다.
@@ -3605,7 +3608,7 @@ function raidBuild(b){
   }else if(r.st==="p3"&&r.p3&&r.p3.need){
     head.textContent="③ 가스 과압 — 분압을 맞춰라";
     const need=r.p3.need;
-    b.append(raidGuide(`10 L 용기(300 K)에 기체 캡슐(1 mol)을 넣어요. 이 조건에서 <b>기체 1 mol의 압력은 ${f2(RT)} atm</b>이에요 (P = nRT/V). 목표 <b>분압</b>에 정확히 맞게 캡슐 수를 정하세요. 각자 <b>제안</b>을 적고 누군가 <b>함께 넣기</b>를 누르면 모든 제안이 한꺼번에 들어가요. 확정하는 사이에 제안이 바뀌면 취소돼요. <b>하나라도 넘기면 폭발</b>하고, 한 번 넣은 캡슐은 되돌릴 수 없어요. 여분의 캡슐이 섞여 있으니 팀원끼리 상의하세요!`));
+    b.append(raidGuide(`10 L 용기(300 K)에 기체 캡슐(1 mol)을 넣어요. 이 조건에서 <b>기체 1 mol의 압력은 ${f2(RT)} atm</b>이에요 (P = nRT/V). 목표 <b>분압</b>에 정확히 맞게 캡슐 수를 정하세요. 캡슐은 날아오는 <b>가스 구슬</b>을 주워서 모아요(필요한 색만 주워지고, 이미 다 모은 색에 닿으면 하트가 줄어요). 각자 <b>제안</b>을 적고 누군가 <b>함께 넣기</b>를 누르면 모든 제안이 한꺼번에 들어가요. 확정하는 사이에 제안이 바뀌면 취소돼요. <b>하나라도 넘기면 폭발</b>하고, 한 번 넣은 캡슐은 되돌릴 수 없어요.`));
     const bars={};
     for(const[k,nm,col]of GAS){bars[k]=lbar(nm+" 분압",230);b.append(bars[k].row)}
     const bt_=lbar("전체 압력",230);b.append(bt_.row);
