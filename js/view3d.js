@@ -767,11 +767,11 @@ function steer(ax,ay){
   return w;
 }
 function release(){view.sig=null;view.fresh=false}
-// 탱크식 조작(따라가기 모드): 위·아래는 카메라 기준 앞·뒤로 걷고, 왼쪽·오른쪽은 제자리에서 카메라와 캐릭터가 돈다(초당 약 75도).
+// 탱크식 조작(따라가기 모드): 위·아래는 카메라 기준 앞·뒤로 걷고, 왼쪽·오른쪽은 제자리에서 카메라와 캐릭터가 돈다(초당 약 110도).
 // 시점을 고정했거나 전투 중에는 쓰지 않고 예전처럼 방향키가 화면 기준으로 움직인다.
 const tank=s=>rotates(s)&&!view.lock&&!fighting();
 const fwdDir=()=>{const w=[-Math.sin(view.goal),-Math.cos(view.goal)];return Math.abs(w[0])>=Math.abs(w[1])?(w[0]>0?2:1):(w[1]>0?0:3)};
-function tankTurn(sx,dt){view.goal-=sx*1.3*Math.min(dt,.05);view.sig=null;view.fresh=false;const w=[-Math.sin(view.goal),-Math.cos(view.goal)];view.face=Math.atan2(w[0],w[1]);view.faceDir=fwdDir();return view.faceDir}
+function tankTurn(sx,dt){view.goal-=sx*1.9*Math.min(dt,.05);view.sig=null;view.fresh=false;const w=[-Math.sin(view.goal),-Math.cos(view.goal)];view.face=Math.atan2(w[0],w[1]);view.faceDir=fwdDir();return view.faceDir}
 function tankMove(ay){const w=[ay*Math.sin(view.goal),ay*Math.cos(view.goal)];view.sig=null;view.fresh=false;view.face=Math.atan2(w[0],w[1]);view.faceDir=Math.abs(w[0])>=Math.abs(w[1])?(w[0]>0?2:1):(w[1]>0?0:3);return w}
 const campill=document.createElement("button");campill.id="campill";campill.type="button";campill.className="pill";
 campill.style.cssText="right:10px;bottom:10px;font-family:inherit;cursor:pointer;color:inherit";
