@@ -12,7 +12,18 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(960,600
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const el=renderer.domElement;el.id="cv3d";el.style.cssText="position:absolute;left:0;top:0;width:960px;height:600px;display:none";
 cv.parentNode.insertBefore(el,cv);
-const scene3=new THREE.Scene();scene3.background=new THREE.Color("#a9dcff");scene3.fog=new THREE.Fog("#bfe6ff",30,58);
+const scene3=new THREE.Scene();scene3.fog=new THREE.Fog("#bfe6ff",34,72);
+// 위는 맑은 하늘색, 아래는 깊은 바다색으로 번지는 배경(시간대 색을 곱한다)
+const sky3=document.createElement("canvas");sky3.width=4;sky3.height=256;
+const sky3Tex=new THREE.CanvasTexture(sky3);sky3Tex.colorSpace=THREE.SRGBColorSpace;scene3.background=sky3Tex;
+let sky3Key="";
+function paintSky3(c){
+  const key=c.map(v=>v>>2).join();if(key===sky3Key)return;sky3Key=key;
+  const g=sky3.getContext("2d"),gr=g.createLinearGradient(0,0,0,256),col=(r,gg,b)=>`rgb(${r*c[0]/255|0},${gg*c[1]/255|0},${b*c[2]/255|0})`;
+  gr.addColorStop(0,col(150,208,250));gr.addColorStop(.4,col(196,232,255));gr.addColorStop(1,col(64,150,205));
+  g.fillStyle=gr;g.fillRect(0,0,4,256);sky3Tex.needsUpdate=true;
+  scene3.fog.color.setRGB(196/255*c[0]/255,232/255*c[1]/255,255/255*c[2]/255,THREE.SRGBColorSpace);
+}
 const camera=new THREE.PerspectiveCamera(36,1.6,.1,160);
 const hemi=new THREE.HemisphereLight("#ffffff","#8fbf6a",1.5),sun=new THREE.DirectionalLight("#fff2d6",2.1);
 sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-17,right:17,top:17,bottom:-17,near:1,far:60});sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;
@@ -46,13 +57,37 @@ for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
     const ok=new THREE.Group();part(bridge,BOX,"#b57b45",[cx,-.06,cz],[.96,.12,1]);part(bridge,BOX,"#8a5a34",[cx,.1,y%2?cz+.46:cz-.46],[1,.2,.08]);
     part(bridgeBroken,BOX,"#8a6a4a",[cx+(rnd()-.5)*.4,-.14,cz+(rnd()-.5)*.3],[.35,.08,.5]);continue}
   const c=COL[t]||COL[T.GRASS];
-  part(land,BOX,c[(x+y)&1],[cx,-.08,cz],[1.002,.16,1.002],false);
-  part(land,BOX,(x+y)&1?"#d9a66b":"#c8915a",[cx,-.6,cz],[1,.9,1],false);
+  part(land,BOX,c[(x*374+y*91+(x*y)%5)%7<2?1:0],[cx,-.08,cz],[1.002,.16,1.002],false);
   // 바다를 향한 절벽 가장자리의 늘어진 잔디
   if(t===T.GRASS)for(const[dx,dz]of[[0,1],[1,0],[-1,0]])if(!inb(x+dx,y+dz)||OUT.tiles[ti(x+dx,y+dz)]===T.WATER)for(let i=-1;i<=1;i++)part(land,BALL,"#6fbb3f",[cx+dx*.47+(dz?i*.33:0),-.14,cz+dz*.47+(dx?i*.33:0)],[.19,.14,.19],false);
 }
 bake(land);bake(water);
-const sea=part(scene3,new THREE.PlaneGeometry(260,260),"#4fc3e8",[MW/2,-.62,MH/2],null,false);sea.rotation.x=-Math.PI/2;
+// 섬 가장자리: 잔디 단 아래로 흙과 바위가 각지게 좁아지며 내려간다(얼음섬과 같은 방식)
+const foam3=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.4,depthWrite:false,side:THREE.DoubleSide});
+{const ground=(x,y)=>{if(x<0||y<0||x>=MW||y>=MH)return false;const t=OUT.tiles[ti(x,y)];return t!==T.WATER&&t!==T.RIVER&&t!==T.POND&&t!==T.BRIDGE};
+  const loops=[];{const next=new Map(),key=(x,y)=>x+","+y,edge=(ax,ay,bx,by)=>{const k=key(ax,ay);if(!next.has(k))next.set(k,[]);next.get(k).push([bx,by])};
+    for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){if(!ground(x,y))continue;
+      if(!ground(x,y-1))edge(x,y,x+1,y);if(!ground(x+1,y))edge(x+1,y,x+1,y+1);if(!ground(x,y+1))edge(x+1,y+1,x,y+1);if(!ground(x-1,y))edge(x,y+1,x,y)}
+    while(next.size){const first=next.keys().next().value,pts=[];let p=first.split(",").map(Number);for(;;){const k=key(...p),a=next.get(k);if(!a)break;pts.push(p);p=a.pop();if(!a.length)next.delete(k)}if(pts.length>3)loops.push(pts)}}
+  const round=pts=>{let q=pts.map((p,i)=>{const n=pts[(i+1)%pts.length];return[(p[0]+n[0])/2,(p[1]+n[1])/2]});
+    for(let r=0;r<2;r++){const o=[];q.forEach((p,i)=>{const n=q[(i+1)%q.length];o.push([p[0]*.75+n[0]*.25,p[1]*.75+n[1]*.25],[p[0]*.25+n[0]*.75,p[1]*.25+n[1]*.75])});q=o}return q};
+  const offset=(q,d)=>q.map((p,i)=>{const a=q[(i+q.length-1)%q.length],b=q[(i+1)%q.length],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[p[0]+dy/l*d,p[1]-dx/l*d]});
+  let fs=211;const fr=()=>(fs=(fs*16807)%2147483647)/2147483647;
+  const faceted=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide});
+  const wall=(rings,mat)=>{const pos=[],col=[];const push=(p,y,c)=>{pos.push(p[0],y,p[1]);col.push(c.r,c.g,c.b)};
+    for(let r=0;r+1<rings.length;r++){const A=rings[r],B=rings[r+1],ca=new THREE.Color(A.color),cb=new THREE.Color(B.color),n=A.pts.length;
+      for(let i=0;i<n;i++){const j=(i+1)%n,sh=mat?1:.92+fr()*.16,c1=ca.clone().multiplyScalar(sh),c2=cb.clone().multiplyScalar(sh);
+        push(A.pts[i],A.y[i],c1);push(B.pts[i],B.y[i],c2);push(A.pts[j],A.y[j],c1);push(A.pts[j],A.y[j],c1);push(B.pts[i],B.y[i],c2);push(B.pts[j],B.y[j],c2)}}
+    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
+    const m=new THREE.Mesh(g,mat||faceted);m.receiveShadow=!mat;if(mat)m.renderOrder=2;scene3.add(m)};
+  for(const pts of loops){const q=round(pts),few=q.filter((_,i)=>i%4===0),ring=(d,y,j,color)=>{const o=offset(few,d);return{color,pts:o.map(([x,z])=>[x+(fr()-.5)*j,z+(fr()-.5)*j]),y:o.map(()=>y+(fr()-.5)*j*.5)}};
+    wall([ring(.1,-.1,0,"#78c844"),ring(.08,-.3,.05,"#b98c55"),ring(.02,-.85,.3,"#a8743f"),ring(-.4,-1.8,.5,"#8a5a36"),ring(-1,-3.2,.6,"#6a4a3a"),ring(-1.8,-4.8,.7,"#4e4048")]);
+    const fr2=(d,c)=>{const o=offset(few,d);return{color:c,pts:o,y:o.map(()=>-.6)}};wall([fr2(.42,"#ffffff"),fr2(1,"#a8e6f4")],foam3)}}
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(260,260),new THREE.MeshLambertMaterial({color:"#3fb6e2",transparent:true,opacity:.72,depthWrite:false}));sea.position.set(MW/2,-.62,MH/2);sea.rotation.x=-Math.PI/2;sea.receiveShadow=true;scene3.add(sea);
+// 풀밭을 나는 나비
+const flies=[];{const wg=new THREE.PlaneGeometry(.13,.1);wg.translate(.065,0,0);
+  const spots=[];for(let y=3;y<MH-3;y+=1)for(let x=3;x<MW-3;x+=1)if(OUT.tiles[ti(x,y)]===T.GRASS&&!OUT.occ[ti(x,y)]&&rnd()<.012)spots.push([x+.5,y+.5]);
+  spots.slice(0,16).forEach(([x,z],i)=>{const col=["#ffd84a","#ff8aa8","#ffffff","#9ad0ff"][i%4],g=new THREE.Group(),mt=new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide}),a=new THREE.Mesh(wg,mt),b=new THREE.Mesh(wg,mt);b.rotation.y=Math.PI;g.add(a,b);scene3.add(g);flies.push({g,a,b,x,z,ph:i*1.7})})}
 
 // ---------- 나무·풀·바위 ----------
 function treeProto(leaf){const g=new THREE.Group();
@@ -475,6 +510,8 @@ function draw(){
   bridge.visible=!!S.unlock.bridge;bridgeBroken.visible=!S.unlock.bridge;syncDeco();
   flags.forEach((f,i)=>f.rotation.y=Math.sin(T3*3+i)*.35);
   clouds.forEach((c,i)=>{c.position.x+=dt*(.2+i*.015);if(c.position.x>MW+20)c.position.x=-20});
+  for(const f of flies){const t=T3*.5+f.ph;f.g.position.set(f.x+Math.sin(t*1.3)*1.8,.55+Math.sin(T3*2.2+f.ph)*.18,f.z+Math.cos(t)*1.6);f.g.rotation.y=-Math.atan2(Math.cos(t*1.3),-Math.sin(t))+Math.PI/2;const w=Math.sin(T3*16+f.ph)*.9;f.a.rotation.z=w;f.b.rotation.z=-w}
+  foam3.opacity=.34+Math.sin(T3*1.3)*.1;paintSky3(dayTint());
   light(scene3,hemi,sun);follow(dt,sun);
   renderer.render(scene3,camera);
 }
