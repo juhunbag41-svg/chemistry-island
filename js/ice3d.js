@@ -96,6 +96,12 @@ export function makeIce3(scene,k){
   // 바다 위를 흐르는 옅은 안개
   const mists=[];{const mg=new THREE.CircleGeometry(1,20),mm=new THREE.MeshBasicMaterial({color:"#eaffff",transparent:true,opacity:.16,depthWrite:false});
     for(let i=0;i<16;i++){const a=i/16*6.28+fr()*.4,d=24+fr()*16,m=new THREE.Mesh(mg,mm);m.rotation.x=-Math.PI/2;m.position.set(ICW/2+Math.cos(a)*d*1.2,-1.55,ICH/2+Math.sin(a)*d*.9);const s=5+fr()*7;m.scale.set(s*1.6,s,1);m.renderOrder=1;scene.add(m);mists.push({m,ph:fr()*6.28,x:m.position.x})}}
+  // 오두막 굴뚝 연기: 둥근 연기 덩이가 천천히 올라가며 커지고 사라진다
+  const smoke=[];{const cab=ICE.objs.find(o=>o.sub==="cabin");if(cab){const sx=cab.tx+1.5+.95,sz=cab.ty+1-.3,sy=2.35+Ht(cab.tx+1.5,cab.ty+1),sg=new THREE.SphereGeometry(1,8,6);
+    for(let i=0;i<8;i++){const m=new THREE.Mesh(sg,new THREE.MeshBasicMaterial({color:"#f4fbfc",transparent:true,opacity:0,depthWrite:false}));scene.add(m);smoke.push({m,sx,sy,sz,ph:i/8})}}}
+  // 발자국: 걸을 때마다 눈 위에 번갈아 찍히고 몇 초 뒤 사라진다
+  const prints=[];{const pg=new THREE.CircleGeometry(1,10);for(let i=0;i<28;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:"#8fb8c6",transparent:true,opacity:0,depthWrite:false}));m.rotation.x=-Math.PI/2;m.scale.set(.09,.14,1);m.renderOrder=1;m.visible=false;scene.add(m);prints.push({m,born:-99})}}
+  let pi=0,lastX=-99,lastZ=-99,side=1;
   const fires=[],ls={pine:[],boulder:[],flower:[],drift:[],grass:[],round:[],red:[],slim:[]};
   let seed=31;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
   for(const o of ICE.objs){const x=o.tx+.5,z=o.ty+.6,h=hh(o.tx,o.ty,74),r=rnd()*6.28,s=.85+rnd()*.3;
@@ -173,6 +179,12 @@ export function makeIce3(scene,k){
     {const px=P.x/16,pz=P.y/16,w=(v,c)=>((v-c+14)%28+28)%28-14+c;
       for(let i=0;i<SN;i++){const s=snowSeed[i];snowPos[i*3]=w(s[0]+Math.sin(t*.6+s[4])*.6,px);snowPos[i*3+1]=14-((s[1]+t*s[3]*1.1)%14);snowPos[i*3+2]=w(s[2]+t*.25,pz)}
       snowGeo.attributes.position.needsUpdate=true}
+    for(const f of smoke){const u=(t*.22+f.ph)%1;f.m.position.set(f.sx+u*.6+Math.sin(u*6+f.ph*9)*.08,f.sy+u*2.2,f.sz-u*.2);f.m.scale.setScalar(.12+u*.4);f.m.material.opacity=Math.sin(u*Math.PI)*.38}
+    {const px=P.x/16,pz=P.y/16;if(P.moving&&Math.hypot(px-lastX,pz-lastZ)>.42&&at(Math.floor(px),Math.floor(pz))!==T.WATER){
+      const a=[0,1,2,3][P.dir]*0,dx=px-lastX,dz=pz-lastZ,l=Math.hypot(dx,dz)||1,e=prints[pi++%prints.length];side=-side;
+      e.m.position.set(px+(-dz/l)*.12*side,heightAt(px,pz)+.025,pz+(dx/l)*.12*side);e.m.rotation.z=Math.atan2(dx,dz);e.m.visible=true;e.born=t;lastX=px;lastZ=pz}
+      else if(!P.moving&&Math.hypot(px-lastX,pz-lastZ)>3){lastX=px;lastZ=pz}}
+    for(const e of prints){const age=t-e.born,o=age<0||age>7?0:Math.min(1,age*6)*(1-age/7)*.55;e.m.material.opacity=o;if(age>7)e.m.visible=false}
     for(const g of glints)g.m.scale.setScalar(Math.max(0,Math.sin(t*g.sp+g.ph))**3*.09);
     for(const m of mists)m.m.position.x=m.x+Math.sin(t*.07+m.ph)*3;
     foamMat.opacity=.32+Math.sin(t*1.3)*.1;
