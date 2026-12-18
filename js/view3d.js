@@ -32,7 +32,7 @@ function bake(src,target=scene3){for(const{geo,mat,cast}of merged(src)){const m=
 // 같은 모양을 여러 곳에: [x, z, 크기, 회전]
 function instances(proto,list,target=scene3){if(!list.length)return;const d=new THREE.Object3D();
   for(const{geo,mat,cast}of merged(proto)){const im=new THREE.InstancedMesh(geo,mat,list.length);im.castShadow=cast;im.receiveShadow=true;im.frustumCulled=false;
-    list.forEach(([x,z,s=1,r=0],i)=>{d.position.set(x,0,z);d.scale.setScalar(s);d.rotation.set(0,r,0);d.updateMatrix();im.setMatrixAt(i,d.matrix)});target.add(im)}}
+    list.forEach(([x,z,s=1,r=0,y=0],i)=>{d.position.set(x,y,z);d.scale.setScalar(s);d.rotation.set(0,r,0);d.updateMatrix();im.setMatrixAt(i,d.matrix)});target.add(im)}}
 let seed=99;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 
 // ---------- 지형 ----------
@@ -395,7 +395,8 @@ function drawIce(dt){
   light(iceScene,iceHemi,iceSun);
   // 차가운 안개 색으로 바꾼다(시간대의 밝기는 그대로)
   paintIceSky(dayTint());
-  {const z=zoom;zoom=z*1.45;follow(dt,iceSun);zoom=z}   // 빙산 전체가 보이도록 다른 섬보다 조금 멀리서 본다
+  iceY+=(ice3.heightAt(P.x/16,P.y/16)-iceY)*Math.min(1,dt*10);hero.g.position.y=iceY;lookY=iceY;
+  {const z=zoom;zoom=z*1.45;follow(dt,iceSun);zoom=z}lookY=0;   // 빙산 전체가 보이도록 다른 섬보다 조금 멀리서 본다
   renderer.render(iceScene,camera);
 }
 const handles=s=>(s==="ice"&&ICE.built)||s==="out"||(s==="plaza"&&PLZ.built)||(s==="mine"&&MINE.built)||!!(CUR&&CUR.id===s);
@@ -441,12 +442,13 @@ const look=new THREE.Vector3(),v=new THREE.Vector3();let snap=true;
 // 시간대 색: 2D 의 dayTint 를 빛의 색과 세기에 반영
 function light(sc,h,s){const c=dayTint(),k=[c[0]/255,c[1]/255,c[2]/255];h.color.setRGB(k[0],k[1],k[2]);s.color.setRGB(k[0],k[1]*.95,k[2]*.84);
   const dim=(k[0]+k[1]+k[2])/3;h.intensity=.55+dim*.95;s.intensity=Math.max(.35,(dim-.35)*3.2);if(sc.background.isColor){sc.background.setRGB(.38*k[0],.72*k[1],k[2]);sc.fog.color.copy(sc.background)}}
+let lookY=0,iceY=0;   // 얼음섬의 계단식 지형: 캐릭터와 카메라가 계단 높이를 따라 부드럽게 오르내린다
 function follow(dt,s){
   const fight=fighting(),goal=fight?0:view.goal,turnBy=Math.atan2(Math.sin(goal-view.yaw),Math.cos(goal-view.yaw));view.yaw+=turnBy*Math.min(1,dt*(fight?6:4));
   war=snap?+fight:war+((+fight)-war)*Math.min(1,dt*4);
   // 전투 시점: 더 위에서 내려다보고, 골렘 쪽으로 화면을 조금 당겨 날아오는 공격이 보이게 한다
   const gx=clamp((BT_GOLEM[0]-P.x)/16*.25,-2.5,2.5)*war,gz=clamp((BT_GOLEM[1]-P.y)/16*.45,-3.4,2.2)*war,back=12.4-.2*war,up=9.6+3.8*war;
-  const sn=Math.sin(view.yaw),cs=Math.cos(view.yaw),target=v.set(P.x/16-sn*.6+gx,.7,P.y/16-cs*.6+gz);if(snap||look.distanceTo(target)>8){look.copy(target);snap=false}else look.lerp(target,Math.min(1,dt*7));
+  const sn=Math.sin(view.yaw),cs=Math.cos(view.yaw),target=v.set(P.x/16-sn*.6+gx,.7+lookY,P.y/16-cs*.6+gz);if(snap||look.distanceTo(target)>8){look.copy(target);snap=false}else look.lerp(target,Math.min(1,dt*7));
   camera.position.set(look.x+sn*back*zoom,look.y+up*zoom,look.z+cs*back*zoom);camera.lookAt(look);
   if(fight&&BT.shake>0&&!REDUCE){const k=Math.min(1.3,BT.shake/.18)*.12;camera.position.x+=(Math.random()-.5)*k*2;camera.position.y+=(Math.random()-.5)*k*2}   // 피격·큰 공격에 짧게 흔들린다
   camera.updateMatrixWorld();
