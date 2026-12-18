@@ -635,7 +635,7 @@ let mine3=null;
 const STONE=["#b7ab98","#b2a692","#bcb09d","#aea28f"];
 function mineProp(o,still,out){
   const x=o.tx,z=o.ty,h=hh(o.tx,o.ty,63);
-  if(o.sub==="cliff"){const top=1.15+(h%7)*.09,g=group(x+.5,0,z+.5,still);
+  if(o.sub==="cliff"){const top=1.7+(h%9)*.13,g=group(x+.5,0,z+.5,still);
     part(g,BOX,"#6f655a",[0,top/2,0],[1.02,top,1]);part(g,BOX,"#a99d8a",[0,top+.07,0],[1.06,.16,1.04]);
     part(g,ROCK,"#857a6c",[-.2+(h%5)*.07,top*.55,.46],[.24,.2,.14]);part(g,ROCK,"#928675",[.24-(h%4)*.08,.2,.5],[.2,.16,.14]);
     if(h%5===0){part(g,BOX,"#b5522f",[.12,top*.34,.52],[.2,.09,.04]);part(g,BOX,"#d9784a",[.26,top*.27,.53],[.1,.07,.04])}
@@ -649,6 +649,8 @@ function mineProp(o,still,out){
     for(const s of[-1,1]){part(g,CYL,"#3e434b",[s*1.15,1.5,1.05],[.03,.4,.03]);part(g,SPH,M("#ffe9b8",{emissive:"#ffb040"}),[s*1.15,1.22,1.05],[.1,.13,.1],false)}
     {const pl=new THREE.PointLight("#8a7cff",1.8,8);pl.position.set(x+1.5,1,z+1.8);mineScene.add(pl);out.cave=pl}
     for(const[a,b,c,k]of[[-.55,.24,"#7ac8ff",.2],[.6,.9,"#a99cff",.17],[.05,.12,"#a99cff",.11]])part(g,new THREE.OctahedronGeometry(1),M(c,{emissive:"#334"}),[a,b,.98],[k*.55,k*1.5,k*.4],false)
+  }else if(o.sub==="xtal"){const g=group(x+.5,0,z+.55,still),c=["#58a6ff","#a874ff","#44dcc8"][o.c%3],mt=M(c,{emissive:c,emissiveIntensity:.5});
+    part(g,ROCK,"#4d4368",[0,.06,0],[.34,.14,.3]);for(const[a,b,r,k]of[[-.1,.3,.09,.34],[.08,.36,.1,.44],[.17,.22,.07,.24]])part(g,OCT,mt,[a,b,0],[r,k,r*.8],false)
   }else if(o.sub==="post"){const g=group(x+.5,0,z+.6,still);
     part(g,CYL,"#8a5a34",[0,.36,0],[.09,.72,.09]);part(g,CYL,"#d4a066",[0,.74,0],[.11,.06,.11]);part(g,CYL,"#e86a6a",[0,.55,0],[.105,.09,.105])
   }else if(o.sub==="tent"){const g=group(x+1.5,0,z+1,still);
@@ -712,7 +714,7 @@ function buildMine3(){
   bake(still,mineScene);
   // 절벽 위 발광 수정 무더기
   {const cg=new THREE.Group(),oct=new THREE.OctahedronGeometry(1);let n=0;
-    for(const o of MINE.objs)if(o.k==="mn"&&o.sub==="cliff"&&(o.tx*5+o.ty*3)%7===0&&n++<14){const h2=hh(o.tx,o.ty,63),top=1.15+(h2%7)*.09,c=["#7ac8ff","#a99cff","#8ee0d0"][h2%3];
+    for(const o of MINE.objs)if(o.k==="mn"&&o.sub==="cliff"&&(o.tx*5+o.ty*3)%5===0&&n++<30){const h2=hh(o.tx,o.ty,63),top=1.7+(h2%9)*.13,c=["#7ac8ff","#a99cff","#8ee0d0"][h2%3];
       for(let i=0;i<3;i++){const k=.12+i*.05;part(cg,oct,M(c,{emissive:c,emissiveIntensity:.55}),[o.tx+.3+i*.22,top+.2+k,o.ty+.55],[k*.55,k*1.6,k*.45],false)}}
     mineScene.add(cg)}
   // 먼지(플레이어 둘레), 바다 반짝임
@@ -736,6 +738,125 @@ function drawMine(dt){
   if(mine3.glints)for(const m of mine3.glints){const k=Math.max(0,Math.sin(T3*2+m.userData.ph));m.material.opacity=.75*k*k}
   light(mineScene,mineHemi,mineSun);follow(dt,mineSun);
   renderer.render(mineScene,camera);
+}
+// ---------- 수정 동굴: 채굴섬 안쪽. 충돌은 2D 의 CAVE.solid 그대로이고 여기서는 모양만 세운다. ----------
+const caveScene=new THREE.Scene();caveScene.background=new THREE.Color("#1b1432");caveScene.fog=new THREE.Fog("#241a40",30,80);
+const caveHemi=new THREE.HemisphereLight("#b8a8ff","#3a2c5c",2.1),caveSun=new THREE.DirectionalLight("#e2d8ff",1.1);
+caveScene.add(caveHemi,caveSun,caveSun.target);
+let cave3=null;
+const CV_STONE=["#7a6f93","#74698c","#807598","#6e6384"],CV_GEM=["#58a6ff","#a874ff","#44dcc8"];
+function caveLight(c,i,d,x,y,z){const l=new THREE.PointLight(c,i,d);l.position.set(x,y,z);caveScene.add(l);return l}
+function caveProp(o,still,out){
+  const x=o.tx,z=o.ty,w=o.tw,d=o.th,h=hh(o.tx,o.ty,64),cx=x+w/2,cz=z+d/2;
+  switch(o.sub){
+  case"xtal":{const g=group(cx,0,cz,still),c=CV_GEM[o.c%3],mt=M(c,{emissive:c,emissiveIntensity:.6});
+    part(g,ROCK,"#4d4368",[0,.08,0],[w*.4,.18,d*.4]);
+    for(let i=0;i<5;i++){const a=(i/5)*6.28+h,r=i?Math.min(w,d)*.22:0,k=.16+((i*7+h)%5)*.045;part(g,OCT,mt,[Math.cos(a)*r,k*1.5,Math.sin(a)*r],[k*.5,k*1.7,k*.45],false).rotation.z=Math.sin(a)*.25}
+    out.gems.push(mt);break}
+  case"frame":{const g=group(x+2,0,z+3.1,still);
+    part(g,BOX,"#40375a",[0,1.3,-.8],[4.2,2.7,1.5]);part(g,BOX,"#54496e",[0,2.7,-.8],[4.3,.2,1.6]);
+    part(g,BOX,"#0a0716",[0,.85,-.02],[1.9,1.7,.2]);part(g,BOX,"#0a0716",[0,1.75,-.02],[1.3,.25,.2]);
+    for(const s of[-1,1]){part(g,BOX,"#8a5a34",[s*1.05,.95,0],[.2,1.9,.22]);part(g,CYL,"#3e434b",[s*.8,1.55,.05],[.02,.3,.02],false);part(g,SPH,M("#ffe9b8",{emissive:"#ffb040",emissiveIntensity:1.4}),[s*.8,1.28,.05],[.1,.13,.1],false)}
+    part(g,BOX,"#b98a5c",[0,1.95,0],[2.5,.22,.26]);part(g,BOX,"#5b3e26",[0,1.82,0],[2.5,.06,.27]);break}
+  case"gantry":{const g=group(x+1,0,z+2,still);
+    part(g,BOX,"#8a5a34",[-.78,1.15,0],[.16,2.3,.16]);part(g,BOX,"#8a5a34",[.78,.95,0],[.16,1.9,.16]);part(g,BOX,"#b98a5c",[0,2.25,0],[1.9,.16,.16]);
+    part(g,BOX,"#2a2a30",[-.1,1.7,0],[.02,.9,.02],false);part(g,BOX,"#b98a5c",[-.1,1.1,0],[.55,.45,.5]);part(g,OCT,M("#a874ff",{emissive:"#a874ff",emissiveIntensity:.5}),[-.1,1.45,0],[.1,.14,.1],false);break}
+  case"tent":{const g=group(cx,0,cz,still);
+    part(g,BOX,"#d8c7a4",[0,.5,0],[2.8,1,1.7]);const roof=part(g,PYR.clone().rotateY(Math.PI/4),"#e9dcc0",[0,1.6,0],[2.18,1.2,1.38]);roof.castShadow=true;
+    part(g,BOX,"#2a2236",[0,.46,.87],[1,.92,.05]);for(const s of[-1,1])part(g,BOX,"#f2e8d0",[s*.62,.46,.9],[.24,.92,.08]);
+    part(g,CYL,"#6a4424",[0,2.45,0],[.04,.6,.04]);part(g,BOX,"#58a6ff",[.22,2.62,0],[.44,.24,.04]);break}
+  case"crate":{const g=group(cx,0,cz,still);part(g,BOX,"#b98a5c",[0,.28,0],[.62,.56,.62]);part(g,BOX,"#7a5636",[0,.28,0],[.66,.07,.66]);part(g,BOX,"#7a5636",[0,.28,0],[.07,.58,.66]);break}
+  case"barrel":{const g=group(cx,0,cz,still);part(g,CYL,"#8a5a34",[0,.34,0],[.26,.68,.26]);part(g,CYL,"#4a3a2c",[0,.2,0],[.275,.05,.275]);part(g,CYL,"#4a3a2c",[0,.5,0],[.275,.05,.275]);break}
+  case"lantern":{const g=group(cx,0,cz,still);part(g,CYL,"#3e434b",[0,.7,0],[.035,1.4,.035]);part(g,BOX,"#3e434b",[0,1.42,0],[.24,.05,.24]);
+    out.lamps.push(part(g,SPH,M("#ffe9b8",{emissive:"#ffb040",emissiveIntensity:1.3}),[0,1.25,0],[.12,.16,.12],false));break}
+  case"fence":{const g=group(cx,0,cz,still);for(const s of[-.42,.42])part(g,BOX,"#8a5a34",[s,.34,0],[.12,.68,.12]);part(g,BOX,"#b98a5c",[0,.52,0],[1,.09,.07]);part(g,BOX,"#b98a5c",[0,.3,0],[1,.09,.07]);break}
+  case"falls":{const g=group(cx,0,z+.15,caveScene);out.falls=[];
+    for(let i=0;i<7;i++){const b=part(g,BOX,M("#bfe6ff",{emissive:"#6ec0ff",emissiveIntensity:.8,transparent:true,opacity:.8}),[-.8+i*.27,-.7,0],[.2,1.5,.05],false);b.userData.ph=i*.9;out.falls.push(b)}
+    part(g,BOX,M("#ffffff",{emissive:"#aee0ff",emissiveIntensity:.6,transparent:true,opacity:.55}),[0,-1.4,.1],[1.9,.12,.5],false);break}
+  case"exitarch":{const g=group(cx,0,z+.4,still);
+    part(g,BOX,"#54496e",[0,1.1,-.3],[3.6,2.2,.9]);part(g,BOX,"#fff6d8",[0,.8,.2],[1.6,1.6,.06]);part(g,BOX,"#8d83a6",[0,2.2,-.3],[3.8,.14,1]);
+    out.exit=caveLight("#fff2c8",1.5,7,cx,1.2,z+1.5);break}
+  case"door":{const g=group(cx,0,z+d+.02,still);
+    part(g,BOX,"#6d6285",[0,1.5,-.3],[5.2,3,.8]);part(g,BOX,"#8d83a6",[0,3.05,-.3],[5.3,.2,.9]);part(g,BOX,"#2f2745",[0,1.3,.1],[3.1,2.6,.1]);
+    part(g,BOX,"#6a4a30",[0,1.25,.15],[2.7,2.5,.1]);part(g,BOX,"#4a321e",[0,1.25,.21],[.06,2.5,.06]);
+    for(const dx of[-1.2,1.2]){const m=M("#ffb840",{emissive:"#ffb840",emissiveIntensity:1});out.runes.push(m);for(let k=0;k<4;k++){part(g,BOX,m,[dx*1.0+(dx>0?.55:-.55),.6+k*.62,.12],[.07,.28,.04],false);part(g,BOX,m,[dx*1.0+(dx>0?.55:-.55),.6+k*.62,.12],[.28,.07,.04],false)}}
+    const dm=M("#ffcf70",{emissive:"#ffb840",emissiveIntensity:1.2});out.runes.push(dm);part(g,OCT,dm,[0,1.35,.24],[.5,.7,.06],false);
+    out.doorLight=caveLight("#ffb840",2.2,12,cx,2.2,z+d+1.2);break}
+  case"pillar":{const g=group(cx,0,z+d+.1,still);part(g,BOX,"#8d83a6",[0,d*.5,0],[.7,d,.7]);part(g,BOX,"#a094b8",[0,d,0],[.9,.16,.9]);part(g,BOX,"#6d6285",[0,.1,0],[.95,.2,.95]);
+    const m=M("#ffb840",{emissive:"#ffb840",emissiveIntensity:.9});out.runes.push(m);for(let k=0;k<Math.floor(d*1.2);k++)part(g,BOX,m,[0,.7+k*.7,.36],[.1,.32,.03],false);break}
+  case"statue":{const g=group(cx,0,cz,still);part(g,BOX,"#6d6285",[0,.3,0],[1.7,.6,1.1]);part(g,BOX,"#8d83a6",[0,1.3,0],[1.1,1.5,.8]);part(g,BOX,"#8d83a6",[0,2.35,0],[.8,.7,.7]);
+    for(const s of[-.45,.45])part(g,BOX,"#8d83a6",[s,1.2,.1],[.25,1.1,.3]);const em=M("#ffcf70",{emissive:"#ffb840",emissiveIntensity:1.4});out.runes.push(em);for(const s of[-.17,.17])part(g,BOX,em,[s,2.4,.37],[.14,.09,.03],false);break}
+  case"arch":{const g=group(cx,0,cz,still);part(g,BOX,"#8d83a6",[-1,.9,0],[.6,1.8,.6]);part(g,BOX,"#8d83a6",[1.2,.65,0],[.6,1.3,.6]);part(g,BOX,"#a094b8",[-.2,1.75,0],[1.7,.4,.6]);break}
+  case"brazier":{const g=group(cx,0,cz,still);part(g,BOX,"#8d83a6",[0,.3,0],[.6,.6,.6]);part(g,BOX,"#6d6285",[0,.65,0],[.74,.12,.74]);
+    const f=part(caveScene,CONE,M("#ffb840",{emissive:"#ff8a2a",emissiveIntensity:1.6}),[cx,.95,cz],[.2,.55,.2],false);out.flames.push(f);break}
+  case"stairs":{const g=group(cx,0,cz,still);for(let i=0;i<4;i++)part(g,BOX,i%2?"#7a6f93":"#8d83a6",[0,.03+i*.07,-d/2+.4+i*.6],[w*.98,.07,.55],false);break}
+  case"altar":{const g=group(cx,0,cz,still);part(g,BOX,"#6d6285",[0,.35,0],[w*.9,.7,d*.8]);part(g,BOX,"#8d83a6",[0,.74,0],[w*.95,.1,d*.85]);
+    const gm=M("#d9a640",{emissive:"#ffb840",emissiveIntensity:.8});out.runes.push(gm);part(g,BOX,gm,[0,1.0,0],[1.2,.45,.7]);part(g,BOX,"#ffe39a",[0,1.25,0],[1.25,.1,.75],false);
+    break}
+  case"archfire":{const g=group(cx,0,cz,still);part(g,BOX,"#6d6285",[0,1.25,-.1],[w,2.5,d*.8]);part(g,BOX,"#8d83a6",[0,2.55,-.1],[w+.1,.2,d*.85]);part(g,BOX,"#22192e",[0,.9,.32],[w*.62,1.8,.2]);
+    for(let i=0;i<4;i++){const f=part(caveScene,CONE,M(i%2?"#ff8a2a":"#ffb840",{emissive:"#ff8a2a",emissiveIntensity:1.5}),[cx-.9+i*.6,.65,cz+.4],[.22,.9,.2],false);out.flames.push(f)}
+    out.fireLight=caveLight("#ff9a3a",2.1,9,cx,1.2,cz+1.2);break}
+  case"rubble":{const g=group(cx,0,cz,still);part(g,ROCK,"#6d6285",[-.1,.12,.05],[.26,.2,.22]);part(g,ROCK,"#8d83a6",[.18,.1,-.08],[.2,.16,.2]);break}
+  }
+}
+function buildCave3(){
+  const ground=new THREE.Group(),still=new THREE.Group(),out={nodes:[],gems:[],lamps:[],flames:[],rune:[]};out.runes=[];
+  const land=(x,y)=>landT(ctile(x,y));
+  for(let y=0;y<CVH;y++)for(let x=0;x<CVW;x++){
+    const t=ctile(x,y),cx=x+.5,cz=y+.5,h=hh(x,y,66);
+    if(t===0){   // 허공: 땅 위쪽(북쪽) 벽이 되는 칸만 바위를 세운다
+      if(land(x,y+1)){const k=2+(h%5)*.22;part(ground,BOX,"#4a3f68",[cx,k/2-.1,cz],[1.002,k,1.002],false);part(ground,BOX,"#54496e",[cx,k,cz],[1.01,.14,1.01],false)}
+      else if(!land(x,y+1)&&(land(x-1,y)||land(x+1,y))&&h%3===0){const k=1.2+(h%4)*.3;part(ground,BOX,"#3a3156",[cx,k/2-.1,cz],[1.002,k,1.002],false)}
+      continue}
+    if(t===T.DECK){part(ground,BOX,"#a47a50",[cx,-.08,cz],[.98,.16,.96],false);if((x+y)%2===0&&!land(x,y+1))part(ground,CYL,"#5b3e26",[cx,-.7,cz+.3],[.1,1.2,.1],false);
+      if(!land(x,y-1)){part(ground,BOX,"#5b3e26",[cx,.3,cz-.46],[1,.08,.06],false);if(x%2)part(ground,BOX,"#8a5a34",[cx,.22,cz-.46],[.1,.46,.1],false)}
+      if(!land(x,y+1)){part(ground,BOX,"#5b3e26",[cx,.3,cz+.46],[1,.08,.06],false);if(x%2===0)part(ground,BOX,"#8a5a34",[cx,.22,cz+.46],[.1,.46,.1],false)}continue}
+    part(ground,BOX,t===T.PLAZA?CV_STONE[h%4]:"#8a6648",[cx,-.08,cz],[1.002,.16,1.002],false);
+    if(!land(x,y+1)||!land(x-1,y)||!land(x+1,y)||!land(x,y-1)){part(ground,BOX,"#4a4065",[cx,-.76,cz],[1.002,1.2,1.002],false);part(ground,BOX,"#2a2140",[cx,-2.4,cz],[1.002,2.2,1.002],false);part(ground,BOX,"#1b1530",[cx,-4,cz],[1.002,1,1.002],false)}
+    if(t===T.PLAZA&&h%6===0)part(ground,ROCK,"#9c90b0",[x+.2+(h%7)*.09,.06,y+.2+((h>>>4)%7)*.09],[.09,.04,.08],false);
+    if(t===T.PATH){const hz=ctile(x-1,y)===T.PATH||ctile(x+1,y)===T.PATH;
+      for(const s of[-.26,.26])hz?part(ground,BOX,"#aab0ba",[cx,.03,cz+s],[1.002,.04,.06],false):part(ground,BOX,"#aab0ba",[cx+s,.03,cz],[.06,.04,1.002],false);
+      for(let k=0;k<3;k++)hz?part(ground,BOX,"#5b3e26",[x+.17+k*.33,.01,cz],[.1,.03,.7],false):part(ground,BOX,"#5b3e26",[cx,.01,y+.17+k*.33],[.7,.03,.1],false)}
+  }
+  bake(ground,caveScene);
+  // 허공 바닥과 파란 물웅덩이
+  {const deep=new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.MeshBasicMaterial({color:"#0a0716"}));deep.rotation.x=-Math.PI/2;deep.position.set(CVW/2,-4.6,CVH/2);caveScene.add(deep);
+    const pool=new THREE.Mesh(new THREE.PlaneGeometry(19,13),new THREE.MeshBasicMaterial({color:"#2a5fe0",transparent:true,opacity:.82}));pool.rotation.x=-Math.PI/2;pool.position.set(22.5,-1.5,25.5);caveScene.add(pool);out.pool=pool;
+    const gl=new THREE.PlaneGeometry(.45,.05).rotateX(-Math.PI/2),gm=new THREE.MeshBasicMaterial({color:"#cfeaff",transparent:true,opacity:.7,depthWrite:false});out.glints=[];
+    for(let i=0;i<40;i++){const m=new THREE.Mesh(gl,gm.clone());m.position.set(13.5+rnd()*18,-1.45,21.5+rnd()*10);m.userData.ph=rnd()*6.28;caveScene.add(m);out.glints.push(m)}}
+  for(const o of CAVE.objs){
+    if(o.k==="node")out.nodes.push(nodeMesh(o.n,caveScene));
+    else if(o.k==="mn")mineProp(o,still,{});
+    else if(o.k==="cv")caveProp(o,still,out);
+  }
+  bake(still,caveScene);
+  // 불빛: 야영지·갱도·다리·유적(문과 불은 위 caveProp 에서)
+  out.lights=[caveLight("#ffb860",1.7,10,8,1.8,24),caveLight("#ffb860",1.6,10,9,1.8,8),caveLight("#6a8cff",1.5,12,21.5,1.6,17.5),caveLight("#ffcf70",1.1,10,35,1.2,14)];
+  out.hero=caveLight("#ffe0b0",1.0,7,0,2,0);
+  // 떠다니는 빛 알갱이
+  {const N_=80,pos=new Float32Array(N_*3);out.dust={pos,seed:Array.from({length:N_},()=>[rnd()*24-12,rnd()*5,rnd()*24-12,.2+rnd()*.5,rnd()*6.28])};
+    const gg=new THREE.BufferGeometry();gg.setAttribute("position",new THREE.BufferAttribute(pos,3));out.dust.pts=new THREE.Points(gg,new THREE.PointsMaterial({color:"#c9b8ff",size:.07,transparent:true,opacity:.7,depthWrite:false}));out.dust.pts.frustumCulled=false;caveScene.add(out.dust.pts)}
+  return out;
+}
+function drawCave(dt){
+  if(!cave3)cave3=buildCave3();
+  if(hero.g.parent!==caveScene)caveScene.add(hero.g);
+  for(const d of cave3.nodes){const n=d.n,u=(S.nodes[n.id]||0)>=n.max;d.full.visible=!u;d.used.visible=u;
+    d.g.position.x=n.tx+.5+(shakeT[n.id]>0?Math.sin(T3*60)*.06:0);if(d.spark){d.spark.visible=!u&&Math.floor(T3*2.5+n.tx)%3===0;d.spark.rotation.y=T3*4}}
+  const pu=.5+.5*Math.sin(T3*2);
+  for(const m of cave3.gems)m.emissiveIntensity=.5+.25*Math.sin(T3*1.6+m.color.r*9);
+  for(const m of cave3.runes)m.emissiveIntensity=.7+.5*pu;
+
+  cave3.flames.forEach((f,i)=>{const k=.8+.35*Math.sin(T3*11+i*2.3)+.15*Math.sin(T3*23+i);f.scale.y=.55*k;f.position.y=.85+.2*k});
+  if(cave3.fireLight)cave3.fireLight.intensity=2.1+.5*Math.sin(T3*9);
+  if(cave3.doorLight)cave3.doorLight.intensity=2.0+.6*pu;
+
+  if(cave3.falls)for(const b of cave3.falls){const k=Math.sin(T3*5+b.userData.ph);b.scale.y=1.4+.12*k;b.position.y=-.7+.04*k;b.material.opacity=.7+.12*k}
+  if(cave3.glints)for(const m of cave3.glints){const k=Math.max(0,Math.sin(T3*2+m.userData.ph));m.material.opacity=.8*k*k}
+  cave3.hero.position.set(hero.g.position.x,2,hero.g.position.z+.4);
+  if(cave3.dust){const d=cave3.dust,p=d.pos;d.seed.forEach((q,i)=>{p[i*3]=hero.g.position.x+((q[0]+T3*q[3]*.6+12)%24)-12;p[i*3+1]=.3+((q[1]+T3*q[3]*.2)%4);p[i*3+2]=hero.g.position.z+q[2]+Math.sin(T3*.5+q[4])*.6});d.pts.geometry.attributes.position.needsUpdate=true}
+  follow(dt,caveSun);
+  renderer.render(caveScene,camera);
 }
 // ---------- 얼음섬: 처음 들어갈 때 한 번 만든다. 모양은 ice3d.js ----------
 const iceScene=new THREE.Scene();iceScene.fog=new THREE.Fog("#7fb4c0",34,88);
@@ -765,10 +886,10 @@ function drawIce(dt){
   {const z=zoom;zoom=z*1.45;follow(dt,iceSun);zoom=z}lookY=0;   // 빙산 전체가 보이도록 다른 섬보다 조금 멀리서 본다
   renderer.render(iceScene,camera);
 }
-const handles=s=>(s==="ice"&&ICE.built)||s==="out"||(s==="plaza"&&PLZ.built)||(s==="mine"&&MINE.built)||!!(CUR&&CUR.id===s);
+const handles=s=>(s==="ice"&&ICE.built)||s==="out"||(s==="plaza"&&PLZ.built)||(s==="mine"&&MINE.built)||(s==="cave"&&CAVE.built)||!!(CUR&&CUR.id===s);
 // 전투 중(연습·레이드 참가)에는 시점이 북쪽(2D 와 같은 방향)으로 고정된다: 분사 띠의 방향과 구르기 키가 화면과 맞아야 한다
 const fighting=()=>scene==="plaza"&&BT.on;
-const outdoor=s=>s==="out"||s==="plaza"||s==="mine"||s==="ice";
+const outdoor=s=>s==="out"||s==="plaza"||s==="mine"||s==="cave"||s==="ice";
 const rotates=s=>outdoor(s)&&handles(s)&&!(s==="plaza"&&BT.on);
 
 // ---------- 시점 ----------
@@ -842,6 +963,7 @@ function draw(){
   hero.g.visible=!(fight&&BT.hp>0&&BT.invul>0&&BT.roll<=0&&Math.floor(time*14)%2);   // 피격 직후 깜빡임
   if(scene==="plaza"){drawPlaza(dt);return}
   if(scene==="mine"){drawMine(dt);return}
+  if(scene==="cave"){drawCave(dt);return}
   if(scene==="ice"){drawIce(dt);return}
   if(scene!=="out"){view.sig=null;view.fresh=true;view.faceDir=-1;drawRoom(dt);return}   // 실내는 정면 고정
   if(hero.g.parent!==scene3)scene3.add(hero.g);
