@@ -603,7 +603,7 @@ function drawMine(dt){
     d.g.position.x=n.tx+.5+(shakeT[n.id]>0?Math.sin(T3*60)*.06:0);if(d.spark){d.spark.visible=!u&&Math.floor(T3*2.5+n.tx)%3===0;d.spark.rotation.y=T3*4}}
   if(mine3.lamp)mine3.lamp.visible=Math.floor(T3*2)%2===0;
   if(mine3.foam)mine3.foam.opacity=.34+Math.sin(T3*1.3)*.1;paintSky3(dayTint());
-  {const n=nightAmt();lampMat.emissive.set("#ffb040");lampMat.emissiveIntensity=.25+n*1.6;if(mine3.pools)for(const p of mine3.pools){p.material.opacity=n*.3*(.92+Math.sin(T3*3+p.position.x)*.08);p.visible=n>.02}}
+  {const n=nightAmt();lampMat.emissive.set("#ffb040");lampMat.emissiveIntensity=.25+n*1.6;if(mine3.pools)for(const p of mine3.pools){p.material.opacity=n*.2*(.92+Math.sin(T3*3+p.position.x)*.08);p.visible=n>.02}}
   if(mine3.cave)mine3.cave.intensity=1.5+Math.sin(T3*1.7)*.4;
   if(mine3.tentLight)mine3.tentLight.intensity=nightAmt()*2.2;
   if(mine3.dust){const d=mine3.dust,p=d.pos;d.seed.forEach((q,i)=>{p[i*3]=hero.g.position.x+((q[0]+T3*q[3]*.6+12)%24)-12;p[i*3+1]=.3+((q[1]+T3*q[3]*.2)%4);p[i*3+2]=hero.g.position.z+q[2]+Math.sin(T3*.5+q[4])*.6});d.pts.geometry.attributes.position.needsUpdate=true}
