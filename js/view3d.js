@@ -454,7 +454,11 @@ function buildPlaza3(){
   for(const[x,z,h]of PLZ_FAC.cols){const g=group(x,0,z,still);
     part(g,CYL,"#2a3048",[0,.2,0],[.86,.4,.86]);part(g,CYL,copper,[0,h/2+.2,0],[.6,h,.6]);
     for(const y of[1,h*.5,h-.6])part(g,CYL,brass,[0,y,0],[.66,.08,.66]);
-    part(g,SPH,copper,[0,h+.28,0],[.6,.4,.6]);part(g,CYL,iron,[0,h+.62,0],[.07,.5,.07]);part(g,SPH,tealMat,[0,h+.95,0],[.12,.12,.12],false);cols.push([x,z,h])}
+    part(g,SPH,copper,[0,h+.28,0],[.6,.4,.6]);part(g,CYL,iron,[0,h+.62,0],[.07,.5,.07]);part(g,SPH,tealMat,[0,h+.95,0],[.12,.12,.12],false);cols.push([x,z,h]);
+    // 수위 유리창, 밸브 바퀴, 난간 고리
+    part(g,BOX,tealMat,[0,h*.55,.61],[.12,h*.42,.03],false);for(const y of[h*.34,h*.76])part(g,BOX,brass,[0,y,.6],[.2,.05,.07]);
+    for(const sx of[-1,1]){const w=part(g,new THREE.TorusGeometry(.2,.035,8,20),brass,[sx*.66,1.5,0],null);w.rotation.y=Math.PI/2;part(g,CYL,brass,[sx*.62,1.5,0],[.05,.2,.05]).rotation.z=Math.PI/2}
+    part(g,BOX,iron,[0,2.9,0],[1.4,.06,1.4],false)}
   const tube=(pts,r,mat=copper)=>{const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),28,r,10,false),mat);m.castShadow=true;still.add(m);return m};
   tube([[20,3,5],[22,3.4,4.6],[24,3.4,4.2]],.11);tube([[24,3.4,4.2],[26,3.4,4.6],[28,3,5]],.11);
   tube([[24,2.2,4.4],[24,1.4,6.4],[24,.9,8.4],[24.1,1.2,10.4],[24.1,2.1,11.5]],.13);
@@ -462,7 +466,8 @@ function buildPlaza3(){
   // ----- 증기 분출구 -----
   const puffs=[],puffMat=new THREE.MeshBasicMaterial({color:"#8ff2e4",transparent:true,opacity:.55,depthWrite:false});
   PLZ_FAC.vents.forEach(([x,z],k)=>{part(still,CYL,"#1d2238",[x,.12,z],[.58,.24,.58]);part(still,CYL,tealMat,[x,.245,z],[.38,.02,.38],false);
-    for(let i=0;i<6;i++){const m=new THREE.Mesh(SPH,puffMat);plzScene.add(m);puffs.push({m,x,z,ph:i/6+k*.17})}});
+    for(let i=0;i<6;i++){const m=new THREE.Mesh(SPH,puffMat);plzScene.add(m);puffs.push({m,x,z,ph:i/6+k*.17,y0:.3})}});
+  for(const[x,z,h]of PLZ_FAC.cols)for(let i=0;i<5;i++){const m=new THREE.Mesh(SPH,puffMat);plzScene.add(m);puffs.push({m,x,z,ph:i/5+x*.03,y0:h+1.1})}
   // ----- 부두: 어두운 널판과 청록 등불 -----
   for(const x of[22.12,27.88])for(const z of[27.6,29.6,31.4]){part(still,CYL,iron,[x,.55,z],[.045,1.1,.045]);part(still,SPH,tealMat,[x,1.18,z],[.1,.12,.1],false)}
   for(const x of[22.12,27.88])for(const z of[24.6]){part(still,CYL,iron,[x,.55,z],[.045,1.1,.045]);part(still,SPH,tealMat,[x,1.18,z],[.1,.12,.1],false)}
@@ -547,7 +552,7 @@ function drawPlaza(dt){
   g.boat.position.y=-.38+Math.sin(T3*1.6)*.05;g.flags.forEach((f,i)=>f.rotation.y=Math.sin(T3*3+i)*.35);
   // 화산섬 분위기: 틈의 주황빛 맥박, 불꽃 일렁임, 분출구 증기, 화산 연기, 날리는 불씨
   g.crackMat.color.setRGB(1,.36+.16*Math.sin(T3*1.9),.1);g.pl1.intensity=2.1+Math.sin(T3*5)*.3+Math.sin(T3*11.3)*.2;g.pl2.intensity=1.4+Math.sin(T3*2.1)*.25;g.foam.opacity=.34+Math.sin(T3*1.3)*.1;
-  for(const p of g.puffs){const t=(T3*.32+p.ph)%1;p.m.position.set(p.x+Math.sin(T3*.8+p.ph*9)*.18*t,.3+t*2.8,p.z);p.m.scale.setScalar((.12+t*.46)*(1-t*t*.7))}
+  for(const p of g.puffs){const t=(T3*.32+p.ph)%1;p.m.position.set(p.x+Math.sin(T3*.8+p.ph*9)*.18*t,p.y0+t*2.8,p.z);p.m.scale.setScalar((.12+t*.46)*(1-t*t*.7))}
   for(const s of g.smoke){const t=(T3*.06+s.ph)%1;s.m.position.set(Math.sin(t*5+s.ph*7)*1.4+t*5,17.5+t*11,Math.cos(t*4)*1.2);s.m.scale.setScalar(2.2+t*4.5)}
   {const p=g.embPos;g.embSeed.forEach((q,i)=>{const t=(T3*q[3]+q[1])%1;p[i*3]=q[0]+Math.sin(T3*.7+q[4])*.8;p[i*3+1]=.2+t*6;p[i*3+2]=q[2]+Math.cos(T3*.6+q[4])*.6});g.embers.geometry.attributes.position.needsUpdate=true}
   battle.update(g,st,T3);
