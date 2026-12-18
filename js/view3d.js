@@ -140,6 +140,11 @@ for(const o of OUT.objs){const x=o.tx+.5,z=o.ty+.6,r=rnd()*6.28,s=.86+rnd()*.24;
   else if(o.k==="tuft")lists.tuft.push([x,z,s,r]);
   else if(o.k==="pflower")lists.fl[o.c%4].push([x,z,s,r]);
   else if(o.k==="bld")house(o.b);
+  if(o.k==="bld"){const g=group(o.b.tx,0,o.b.ty,statics);
+    // 집 옆 가로등(밤에 불이 켜진다)과 화단 꽃
+    const lx=5.75,lz=4.5;part(g,CYL,"#3e434b",[lx,.9,lz],[.06,1.8,.06],false);part(g,CYL,"#3e434b",[lx,.1,lz],[.18,.2,.18],false);
+    part(g,BOX,"#3e434b",[lx,1.85,lz],[.3,.06,.3],false);part(g,SPH,lampMat,[lx,1.68,lz],[.2,.26,.2],false);
+    for(let i=0;i<5;i++){const c=["#ff7b9c","#ffd84a","#ffffff","#b48aff","#ff9a3a"][(i+o.b.tx)%5];part(g,SPH,c,[.2+i*.22,.22,4.35+((i*7)%3)*.12],[.11,.11,.11],false);part(g,CYL,"#4fb040",[.2+i*.22,.1,4.35+((i*7)%3)*.12],[.02,.2,.02],false)}}
   else if(o.k==="node")dynNodes.push(nodeMesh(o.n));
   else if(o.k==="flag"){part(statics,CYL,"#8a6a3a",[x,.8,z],[.05,1.6,.05]);flags.push(part(scene3,BOX,["#f5a0ae","#facc56","#5e94cd","#5d9d5b","#9c82c9"][(o.c/2|0)%5],[x+.3,1.4,z],[.55,.36,.05]))}
   else prop(o);
