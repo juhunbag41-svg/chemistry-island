@@ -761,6 +761,9 @@ function steer(ax,ay){
     const s=view.sig,same=s&&s[0]===sx&&s[1]===sy,released=s&&!same&&(!sx||sx===s[0])&&(!sy||sy===s[1]);   // 두 키 중 하나만 떼면 가던 방향 유지
     if(!same&&!released){view.held=turn(ax,ay,view.goal);
       if(!view.fresh){const g1=Math.atan2(-view.held[0],-view.held[1]),d=Math.atan2(Math.sin(g1-view.goal),Math.cos(g1-view.goal)),M_=Math.PI*.11;view.goal+=Math.max(-M_,Math.min(M_,d))}}   // 키를 바꿀 때 카메라가 한 번에 도는 각도는 약 20도까지
+    // 좌우 키만 꾹 누르고 있으면 카메라가 계속 돌고, 걷는 방향도 따라 돌아 원을 그리며 걷는다(초당 약 69도)
+    const nowT=performance.now(),dtc=Math.min(.05,Math.max(0,(nowT-(view.t||nowT))/1000));view.t=nowT;
+    if(same&&sx&&!sy){view.goal-=sx*1.2*dtc;view.held=turn(ax,ay,view.goal)}
     view.sig=[sx,sy];view.fresh=false;w=view.held;
   }
   view.face=Math.atan2(w[0],w[1]);view.faceDir=Math.abs(w[0])>=Math.abs(w[1])?(w[0]>0?2:1):(w[1]>0?0:3);   // movePlayer 의 P.dir 판정과 같은 식
