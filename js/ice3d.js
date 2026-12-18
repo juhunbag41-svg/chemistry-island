@@ -77,20 +77,21 @@ export function makeIce3(scene,k){
   // 바다 위를 흐르는 옅은 안개
   const mists=[];{const mg=new THREE.CircleGeometry(1,20),mm=new THREE.MeshBasicMaterial({color:"#eaffff",transparent:true,opacity:.16,depthWrite:false});
     for(let i=0;i<16;i++){const a=i/16*6.28+fr()*.4,d=24+fr()*16,m=new THREE.Mesh(mg,mm);m.rotation.x=-Math.PI/2;m.position.set(ICW/2+Math.cos(a)*d*1.2,-1.55,ICH/2+Math.sin(a)*d*.9);const s=5+fr()*7;m.scale.set(s*1.6,s,1);m.renderOrder=1;scene.add(m);mists.push({m,ph:fr()*6.28,x:m.position.x})}}
-  const fires=[],ls={pine:[],boulder:[],flower:[],drift:[],grass:[]};
+  const fires=[],ls={pine:[],boulder:[],flower:[],drift:[],grass:[],round:[],red:[],slim:[]};
   let seed=31;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
   for(const o of ICE.objs){const x=o.tx+.5,z=o.ty+.6,h=hh(o.tx,o.ty,74),r=rnd()*6.28,s=.85+rnd()*.3;
     if(o.k==="node"){nodes.push(nodeMesh(o.n,scene));continue}
     if(o.k==="sign"){prop(o,still);continue}
     if(o.k!=="ic")continue;
     if(o.sub==="flower"){if(h%2===0)ls.flower.push([x,z,s,r])}
-    else if(o.sub==="pine"||o.sub==="boulder"||o.sub==="drift"||o.sub==="grass")ls[o.sub].push([x,z,s,r]);
+    else if(o.sub==="pine"){ls[h%9===0?"red":o.v===1?"round":o.v===2?"slim":"pine"].push([x,z,s,r])}
+    else if(o.sub==="boulder"||o.sub==="drift"||o.sub==="grass")ls[o.sub].push([x,z,s,r]);
     else if(o.sub==="cabin"){const g=group(o.tx+1.5,0,o.ty+1,still);
       part(g,BOX,"#b5523a",[0,.72,0],[2.8,1.44,1.7]);for(let i=-3;i<=3;i++)part(g,BOX,"#96402e",[i*.4,.72,.86],[.05,1.44,.02]);
       part(g,BOX,"#f4fdfd",[0,1.53,0],[3.05,.2,1.95]);part(g,BOX,"#e3f4f6",[0,1.7,0],[2.5,.18,1.5]);
       for(const a of[-.85,.85]){part(g,BOX,"#ffffff",[a,.85,.88],[.58,.52,.04]);part(g,BOX,M("#bfe6ff",{emissive:"#2f6a80"}),[a,.85,.91],[.46,.4,.03])}
       part(g,BOX,"#6a3a28",[0,.5,.89],[.55,1,.05]);part(g,BOX,"#7a5238",[.95,2,-.3],[.3,.55,.3]);part(g,BOX,"#f4fdfd",[.95,2.31,-.3],[.36,.08,.36])}
-    else if(o.sub==="snowman"){const g=group(x,0,o.ty+.55,still);g.rotation.y=(h%7-3)*.2;part(g,BALL,"#f6fdfd",[0,.3,0],[.34,.3,.34]);part(g,BALL,"#ffffff",[0,.72,0],[.24,.22,.24]);
+    else if(o.sub==="snowman"){const g=group(x,0,o.ty+.55,still);g.rotation.y=(h%7-3)*.2;part(g,BALL,"#fbffff",[0,.03,0],[.42,.1,.42],false);part(g,BALL,"#f6fdfd",[0,.3,0],[.34,.3,.34]);part(g,BALL,"#ffffff",[0,.72,0],[.24,.22,.24]);
       part(g,CONE,"#ff8a3a",[0,.72,.24],[.04,.2,.04],false).rotation.x=Math.PI/2;for(const a of[-.08,.08])part(g,SPH,"#2a3540",[a,.78,.2],[.025,.025,.025],false);
       part(g,CYL,"#3a4a78",[0,.93,0],[.2,.05,.2],false);part(g,CYL,"#3a4a78",[0,1.02,0],[.12,.16,.12],false);part(g,BOX,"#d85a5a",[0,.55,0],[.3,.06,.3],false);
       for(const a of[-1,1]){const arm=part(g,CYL,"#8a5a34",[a*.32,.5,0],[.025,.4,.025],false);arm.rotation.z=a*1.0}}
@@ -103,9 +104,9 @@ export function makeIce3(scene,k){
       for(const a of[-.85,.85])for(const b of[-.4,.4])part(g,CYL,"#8a5a34",[a,.7,b],[.06,1.4,.06]);
       const roof=part(g,BOX,"#f0d470",[0,1.48,0],[2.1,.12,1.15]);roof.rotation.x=.12;for(let i=-2;i<=2;i+=2){const m=part(g,BOX,"#f8e8a8",[i*.4,1.5,0],[.38,.12,1.17]);m.rotation.x=.12}
       part(g,BOX,"#b07a4a",[0,.42,.1],[1.7,.14,.7]);for(const a of[-.7,.7])part(g,BOX,"#7a4a24",[a,.18,.1],[.12,.36,.6]);part(g,SPH,"#6fd0ea",[-.35,.64,.1],[.15,.15,.15]);part(g,BOX,"#d9a56a",[.35,.62,.1],[.34,.26,.34])}
-    else if(o.sub==="crate"){const g=group(x,0,o.ty+.5,still);g.rotation.y=(h%9-4)*.07;part(g,BOX,"#c8915a",[0,.32,0],[.66,.64,.66]);part(g,BOX,"#8a5a34",[0,.32,0],[.69,.08,.69]);part(g,BOX,"#e0b078",[.04,.78,0],[.4,.3,.4])}
-    else if(o.sub==="barrel"){const g=group(x,0,o.ty+.5,still);part(g,CYL,"#a8663a",[0,.4,0],[.32,.8,.32]);for(const y of[.2,.6])part(g,CYL,"#5b4636",[0,y,0],[.34,.07,.34]);part(g,CYL,"#c88a58",[0,.82,0],[.27,.05,.27])}
-    else if(o.sub==="chest"){const g=group(x,0,o.ty+.5,still);part(g,BOX,"#8a5a34",[0,.26,0],[.8,.5,.55]);const lid=part(g,CYL,"#a8743f",[0,.51,0],[.275,.8,.275]);lid.rotation.z=Math.PI/2;for(const a of[-.28,.28])part(g,BOX,"#e8b838",[a,.34,.01],[.09,.66,.58]);part(g,BOX,"#ffd860",[0,.42,.29],[.12,.16,.05])}
+    else if(o.sub==="crate"){const g=group(x,0,o.ty+.5,still);g.rotation.y=(h%9-4)*.07;part(g,BALL,"#fbffff",[.06,.04,.08],[.5,.14,.46],false);part(g,BOX,"#c8915a",[0,.32,0],[.66,.64,.66]);part(g,BOX,"#8a5a34",[0,.32,0],[.69,.08,.69]);part(g,BOX,"#e0b078",[.04,.78,0],[.4,.3,.4])}
+    else if(o.sub==="barrel"){const g=group(x,0,o.ty+.5,still);part(g,BALL,"#fbffff",[.05,.04,.06],[.46,.13,.42],false);part(g,CYL,"#a8663a",[0,.4,0],[.32,.8,.32]);for(const y of[.2,.6])part(g,CYL,"#5b4636",[0,y,0],[.34,.07,.34]);part(g,CYL,"#c88a58",[0,.82,0],[.27,.05,.27])}
+    else if(o.sub==="chest"){const g=group(x,0,o.ty+.5,still);part(g,BALL,"#fbffff",[0,.04,.05],[.62,.14,.48],false);part(g,BOX,"#8a5a34",[0,.26,0],[.8,.5,.55]);const lid=part(g,CYL,"#a8743f",[0,.51,0],[.275,.8,.275]);lid.rotation.z=Math.PI/2;for(const a of[-.28,.28])part(g,BOX,"#e8b838",[a,.34,.01],[.09,.66,.58]);part(g,BOX,"#ffd860",[0,.42,.29],[.12,.16,.05])}
     else if(o.sub==="bare"){const g=group(x,0,z,still),t=1.5+(h%6)*.12;part(g,CYL,"#f0f4f4",[0,t/2,0],[.07,t,.07]);
       for(const[y,a,l]of[[.55,.9,.6],[.72,-.8,.5],[.86,.6,.38]]){const b=part(g,CYL,"#e4ecec",[Math.sin(a)*l/2,t*y+Math.cos(a)*l/2,0],[.04,l,.04]);b.rotation.z=-a}
       part(g,BALL,"#fbffff",[0,t+.04,0],[.12,.1,.12])}
@@ -120,6 +121,9 @@ export function makeIce3(scene,k){
     part(p,egg,leaf("#8fd2ce"),[0,.88,0],[.62,.64,.62]);part(p,egg,leaf("#a6deda"),[0,1.42,0],[.47,.56,.47]);part(p,new THREE.ConeGeometry(1,1,7),leaf("#c2ecea"),[0,2.05,0],[.34,.8,.34]);
     instances(p,ls.pine.map(([x,z,sc,r])=>[x,z,sc*1.12,r]),scene)}
   {const p=new THREE.Group();part(p,ROCK,M("#a9cfdd",{flatShading:true}),[0,.34,0],[.62,.5,.58]);part(p,ROCK,M("#d9f0f4",{flatShading:true}),[.1,.66,-.06],[.34,.22,.32]);part(p,ROCK,M("#bfe0ea",{flatShading:true}),[-.36,.18,.26],[.26,.22,.24]);instances(p,ls.boulder,scene)}
+  {const p=new THREE.Group(),lf=c=>M(c,{flatShading:true}),ico=new THREE.IcosahedronGeometry(1,1);part(p,CYL,"#8a7a6a",[0,.3,0],[.08,.6,.08]);part(p,ico,lf("#9ee0c4"),[0,.88,0],[.52,.46,.52]);part(p,ico,lf("#b6ecd6"),[.12,1.12,.05],[.32,.28,.32]);instances(p,ls.round,scene)}
+  {const p=new THREE.Group(),lf=c=>M(c,{flatShading:true}),ico=new THREE.IcosahedronGeometry(1,0);part(p,CYL,"#7a5a4a",[0,.3,0],[.07,.6,.07]);part(p,ico,lf("#e8734a"),[0,.88,0],[.4,.4,.4]);part(p,ico,lf("#f0905a"),[.06,1.14,0],[.26,.26,.26]);instances(p,ls.red,scene)}
+  {const p=new THREE.Group(),lf=c=>M(c,{flatShading:true});part(p,CYL,"#7a9a9c",[0,.2,0],[.07,.4,.07]);for(const[y,w,h,c]of[[.7,.3,.5,"#7ccdd8"],[1.15,.24,.5,"#92d8e2"],[1.6,.17,.5,"#aee4ec"]])part(p,new THREE.ConeGeometry(1,1,6),lf(c),[0,y,0],[w,h,w]);part(p,new THREE.ConeGeometry(1,1,5),lf("#d4f4f8"),[0,2,0],[.1,.5,.1]);instances(p,ls.slim,scene)}
   {const p=new THREE.Group(),blade=new THREE.ConeGeometry(1,1,4);for(const[a,b,t,l,c]of[[0,0,.5,0,"#d8a860"],[.14,.08,.4,-.3,"#c89048"],[-.13,.05,.42,.3,"#e0b870"],[.04,-.14,.34,.1,"#c89048"],[-.06,.16,.3,-.12,"#d8a860"]])part(p,blade,c,[a,t/2,b],[.035,t,.035],false).rotation.z=l;instances(p,ls.grass,scene)}
   {const p=new THREE.Group();for(const[a,b]of[[0,0],[.22,.14],[-.18,.1]]){part(p,CYL,"#5f9a7a",[a,.12,b],[.02,.24,.02],false);part(p,SPH,"#f2c94c",[a,.27,b],[.08,.05,.08],false);part(p,SPH,"#fff6c8",[a,.31,b],[.03,.03,.03],false)}instances(p,ls.flower,scene)}
   {const p=new THREE.Group();part(p,SPH,"#fbffff",[0,0,0],[.26,.09,.2],false);instances(p,ls.drift,scene)}
