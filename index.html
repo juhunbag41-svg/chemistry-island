@@ -2523,20 +2523,19 @@ function btRaidSync(){
   }
   if(!BT.raidMode||BT.rseq!==r.seq){
     btReset(true);BT.rseq=r.seq;BT.seed=(Math.abs(r.seq)%65536)|1;btRestoreHp(r);
-  toast("⚔ 레이드에 합류했어요. 솥 정령을 공격해 체력을 낮추고, 구르기로 패턴을 피하세요."+(gearText()?"\n장비: "+gearText():""),4200);
+  toast("⚔ 레이드에 합류했어요. 솥 정령을 공격해 체력을 25%까지 낮추면서, 화학 장치 목표도 함께 달성하세요."+(gearText()?"\n장비: "+gearText():""),4200);
   }
   if(BT.stage!==r.st){
      BT.stage=r.st;BT.nj=0;BT.nh=0;BT.nv=0;BT.np=0;BT.sched.length=0;BT.cur=null;BT.rec=false;BT.pcol=null;BT.nextIn=BT_PAT[r.st]?.first||0;BT.bossAnimT=0;BT.bossAnimKind="";
     for(const m of BT.mons)for(let k=0;k<5;k++)BT.fx.push({x:m.x,y:m.y-4,t:0,vx:(Math.random()-.5)*60,vy:-20-Math.random()*40,pop:1});
     BT.mons.length=0;BT.haz.length=0;BT.shots.length=0;BT.drops.length=0;BT.bolts.length=0;BT.bands.length=0;
     BT.combat=raidIsAttack(r);
-    if(BT.combat&&curWin&&curWin.raid)closeWin();
-    else if(!BT.combat)raidAutoOpen();
-    btSay(BT.combat?`⚔ ${BT_STG[r.st].name} — 공격을 피하세요!`:`🧪 ${BT_STG[r.st].name} — 문제 풀이 시간`,3.2);
+    raidAutoOpen();
+    btSay(BT.combat?`⚔ ${BT_STG[r.st].name} — 정령을 공격하고 문제도 푸세요!`:`🧪 ${BT_STG[r.st].name} — 남은 문제를 푸세요`,3.2);
   }else if(BT.combat!==raidIsAttack(r)){
     BT.combat=raidIsAttack(r);
      if(!BT.combat){btFlushPendingGas(r);BT.mons.length=0;BT.haz.length=0;BT.shots.length=0;BT.bands.length=0;BT.bolts.length=0;BT.sched.length=0;BT.cur=null;BT.rec=false;BT.pcol=null;BT.roll=0;BT.bossAnimT=0;BT.bossAnimKind="";
-      raidAutoOpen();btSay("🧪 정령이 지쳤어요! 문제를 풀어요",3.5)}
+      raidAutoOpen();btSay("🧪 정령이 진정됐어요! 남은 문제를 푸세요",3.5)}
     else{BT.nj=0;BT.nh=0;BT.nv=0;BT.np=0;BT.sched.length=0;BT.cur=null;BT.rec=false;BT.pcol=null;BT.nextIn=BT_PAT[r.st]?.first||0;btSay("⚔ 정령이 다시 날뛰어요! 체력을 더 낮추세요.",3)}
   }else if(!BT.combat&&r.st==="p3"&&BT.pendingGas.length)btFlushPendingGas(r);
   return true;
@@ -2910,7 +2909,7 @@ function btOverlay(){
   if(BT.raidMode&&BT.combat&&NET.raid){
     const boss=raidBossOf(NET.raid),pct=clamp((boss.hp||0)/(boss.max||RAID_BOSS_MAX),0,1),bw=mobUI?210:280,bh=13,bx=cx-bw/2,by=yWave+30;
     ctx.font=`bold ${mobUI?12:14}px ${FONT}`;ctx.fillStyle="#fff0c4";ctx.lineWidth=3;ctx.strokeStyle="rgba(40,25,20,.95)";
-    const hpLabel=`솥 정령 체력 ${Math.ceil(pct*100)}% — 공격해 ${RAID_BOSS_GATE}%까지 낮추세요`;
+    const hpLabel=`솥 정령 체력 ${Math.ceil(pct*100)}% — ${RAID_BOSS_GATE}%까지 낮추고 화학 목표도 달성하세요`;
     ctx.strokeText(hpLabel,cx,by-7);ctx.fillText(hpLabel,cx,by-7);
     ctx.fillStyle="rgba(30,20,28,.85)";ctx.fillRect(bx,by,bw,bh);ctx.fillStyle="#ef5c55";ctx.fillRect(bx+2,by+2,Math.max(0,(bw-4)*pct),bh-4);
     ctx.strokeStyle="#ffe7bd";ctx.lineWidth=2;ctx.strokeRect(bx,by,bw,bh);
@@ -2938,7 +2937,7 @@ function btOverlay(){
     const solveIn=NET.be&&NET.raid?Math.max(0,Math.ceil((NET.raid.t0-NET.be.now())/1000)):0;
     if(BT.iceOn){pc="#bfeaff";pt=!BT.combat?(mobUI?"❄ 시간 정지 — 천천히 풀어요":"❄ 제한 시간이 멈췄어요 — 지금 천천히 풀어요"):mobUI?"❄ 정령 정지 — 공격하고 회복!":"❄ 정령이 얼었어요 — 지금 마음껏 공격하고, 다쳤으면 F 로 회복!"}
     else if(!BT.combat){pt=curWin&&curWin.dock?"🧪 문제 풀이 시간 — 패널에서 조작해요 (R: 접기)":"🧪 문제 풀이 시간 — R(장치 버튼)로 패널 펴기";pc="#9de8b0"}
-    else if(NET.raid&&raidBossOf(NET.raid).hp<=RAID_BOSS_GATE){pt="✨ 정령이 지쳤어요 — 문제 풀이를 여는 중";pc="#ffe08a"}
+    else if(NET.raid&&raidBossOf(NET.raid).hp<=RAID_BOSS_GATE){pt="✨ 정령이 진정됐어요 — 화학 목표를 마무리하세요";pc="#ffe08a"}
     else if(BT.rec){pt="🛡 숨을 고르며 계속 공격하세요 — 정령 체력이 문턱에 도달하면 문제 풀이가 열려요";pc="#8ee08e"}
     else if(BT.pcol){const k=BT_P3COL.indexOf(BT.pcol);pt=`다음 탄: ${BT_P3NAME[k]} (${["동그라미","네모","십자"][k]})`;pc=BT.pcol}
     else{pt=BT.nextIn>0?`다음 공격 패턴까지 ${Math.ceil(BT.nextIn)}초 — 정령에게 다가가 공격하세요`:`공격 예고! 바닥 표시를 보고 피하세요`;pc="#ffad78"}
@@ -2990,7 +2989,7 @@ function plazaKey(code){
   if(code==="KeyF"&&BT.raidMode){btEat();return true}
   if(code==="KeyG"&&BT.raidMode){btIceBomb();return true}
   if(code==="KeyR"&&BT.raidMode&&NET.raid){   // 레이드 전투 중 장치 창 열기/닫기
-    if(curWin&&curWin.raid)closeWin();else if(!curWin&&!dl){if(raidProblemOpen())winRaid();else toast("⚔ 공격 구간이에요. 공격이 끝나면 문제 풀이 시간이 열려요.",2600)}
+    if(curWin&&curWin.raid)closeWin();else if(!curWin&&!dl){if(raidProblemOpen())winRaid();else toast("레이드 패널을 열 수 없어요.",2000)}
     return true}
   const m=/^Digit([1-8])$/.exec(code);if(m){plazaEmote(+m[1]);return true}return false}
 function askNick(cb){
@@ -3139,7 +3138,8 @@ const RAID_DIFFICULTIES={
 };
 function raidDifficulty(r=NET.raid){return RAID_DIFFICULTIES[r&&RAID_DIFFICULTY_KEYS.includes(r.difficulty)?r.difficulty:"normal"]}
 const p1GoalX=r=>raidDifficulty(r).goalX,p1GoalP=r=>P0*(1-p1GoalX(r));
-const raidTimeLimit=(r,st=r&&r.st)=>{const d=raidDifficulty(r);return st==="p1"?d.p1Time:st==="p2"?d.p2Time:st==="p3"?d.p3Time:0};
+const RAID_FIGHT_SEC=40;   // 정령을 쓰러뜨리는 시간(동시 진행)
+const raidTimeLimit=(r,st=r&&r.st)=>{const d=raidDifficulty(r);return st==="p1"?d.p1Time+RAID_FIGHT_SEC:st==="p2"?d.p2Time:st==="p3"?d.p3Time+RAID_FIGHT_SEC:0};
 // dead: 살아 있는 참가자가 없는 채로 흐른 시간(초), ghost: 참가자별로 끊긴 채 흐른 시간, drv: 내가 판정자로 일하는 중인지
 // deadAfter/ghostAfter 는 시험할 때 줄여 쓸 수 있도록 값으로 둔다.
 // danger: 연출용 위험도(0~1, 부드럽게 따라감), flash: 단계 전환 섬광의 남은 시간(초), flashSt: 전환된 단계
@@ -3272,7 +3272,8 @@ function raidLabel(){
 }
 // ----- 상태 변경(쓰기) -----
 function raidWrite(obj){return NET.be.update(raidPath(),obj)}
-function raidProblemOpen(r=NET.raid){return !r||!actRaid(r)||!NET.be||(r.phase? r.phase==="solve":NET.be.now()>=r.t0)}
+function raidProblemOpen(r=NET.raid){return true}   // 동시 진행: 정령을 공격하는 중에도 화학 장치 패널을 쓸 수 있다(클리어는 체력 25% 이하 + 화학 목표 달성이 모두 필요)
+const raidCalm=r=>{const b=raidBossOf(r);return b.stage===r.st&&(b.hp|0)<=RAID_BOSS_GATE};
 function raidOpen(difficulty="normal"){
   const now=NET.be.now();
   NET.be.set(raidPath(),{seq:now,st:"lobby",difficulty:RAID_DIFFICULTY_KEYS.includes(difficulty)?difficulty:"normal",t0:now,mem:{[NET.uid]:{n:S.flags.nick||"손님"}}});
@@ -3376,10 +3377,7 @@ function raidTick(dt){
     if(RD.last&&RAID_BANNER[r.st]){RD.flash=.9;RD.flashSt=r.st;toast(RAID_BANNER[r.st],3200)}
     RD.last=key;RD.meter=0;RD.stab=0;RD.drv=false;RD.msgT=(r.p3&&r.p3.msg&&r.p3.msg.t)||0;raidOnState(r);
   }
-  if(actRaid(r)&&raidIsAttack(r)){
-    if(amDriver(r)){const b=raidBossOf(r);if(b.stage===r.st&&b.hp<=RAID_BOSS_GATE)raidWrite({phase:"solve",t0:now});}
-    return;   // 정령 체력이 임계치에 도달할 때까지는 화학 장치 판정을 시작하지 않는다.
-  }
+  if(actRaid(r)&&raidIsAttack(r)&&amDriver(r)&&raidCalm(r))raidWrite({phase:"solve"});   // 정령이 진정되면 공격 패턴만 멈춘다(시계와 장치는 계속 진행)
   if(actRaid(r)&&!r.phase&&e<0)return;   // 이전 버전 레이드 데이터와의 호환
   // 3단계 안내 문구(함께 넣기 취소 등)는 바뀐 것을 처음 본 순간에만 알려 준다
   if(r.st==="p3"&&r.p3&&r.p3.msg&&r.p3.msg.t!==RD.msgT){RD.msgT=r.p3.msg.t;if(isMem(r))toast("⚗️ "+r.p3.msg.text,4200)}
@@ -3388,7 +3386,7 @@ function raidTick(dt){
     const s=p2State(r,e),hot=s.T>s.Tb;
     if(amDriver(r)){
       if(!RD.drv){RD.drv=true;RD.meter=Math.max(RD.meter,r.hot||0);RD.stab=Math.max(RD.stab,r.stab||0)}
-      RD.meter=clamp(RD.meter+(hot?(iceLeft(r)>0?0:step):-step),0,raidDifficulty(r).overheat);   // 얼어 있는 동안에는 과열이 쌓이지 않는다
+      RD.meter=clamp(RD.meter+(hot?(iceLeft(r)>0?0:step*(raidIsAttack(r)?.5:1)):-step),0,raidDifficulty(r).overheat);   // 얼어 있는 동안에는 과열이 쌓이지 않는다
       if(e>=0)RD.stab+=step*s.mult;   // 공격 구간이 끝난 뒤 문제 풀이 시간부터 안정화 시간을 센다.
       const w={};
       if(Math.abs((r.hot||0)-RD.meter)>=.4)w.hot=+RD.meter.toFixed(2);
@@ -3399,20 +3397,20 @@ function raidTick(dt){
   if(curWin&&curWin.raid&&RD.liveFn)RD.liveFn();
   if(!amDriver(r))return;
   if(r.st==="p1"){
-    if(e>=0&&p1State(r).P<=p1GoalP(r)+1e-9)raidWrite({st:"p2",phase:"attack",act0:now,t0:now,boss:{stage:"p2",hp:RAID_BOSS_MAX,max:RAID_BOSS_MAX},hot:0,stab:0});
+    if(e>=0&&raidCalm(r)&&p1State(r).P<=p1GoalP(r)+1e-9)raidWrite({st:"p2",phase:"attack",act0:now,t0:now,boss:{stage:"p2",hp:RAID_BOSS_MAX,max:RAID_BOSS_MAX},hot:0,stab:0});
     else if(e>raidTimeLimit(r))raidLose("제한 시간 안에 증기 압력을 목표까지 낮추지 못했어요.");
   }else if(r.st==="p2"){
     const s=p2State(r,e),d=raidDifficulty(r);
     if(s.Pext>PBURST+1e-9)raidLose(`외부 압력이 ${PBURST.toFixed(1)} atm을 넘어 솥이 터졌어요!`);
     else if(RD.meter>=d.overheat)raidLose("열원 온도가 끓는점을 넘은 과열 상태가 너무 오래 이어져 끓어 넘쳤어요!");
-    else if(RD.stab>=raidTimeLimit(r))raidStartP3(r);   // 안정화 진행도가 가득 차면 3단계로(장치를 함께 쓰면 그만큼 일찍 끝난다)
+    else if(RD.stab>=raidTimeLimit(r)&&raidCalm(r))raidStartP3(r);   // 안정화 진행도가 가득 차면 3단계로(장치를 함께 쓰면 그만큼 일찍 끝난다)
   }else if(r.st==="p3"&&r.p3&&r.p3.need){
     raidP3Rebalance(r,live);
     if(RD.rebBusy)return;
     if(r.p3.commit){raidP3Commit(r);return}   // 이번 틱에는 넣기만 처리하고, 다음 틱에 갱신된 값으로 승패를 판정한다
     const u=use3(r),n=r.p3.need;
     if(u.n2>n.n2||u.o2>n.o2||u.he>n.he)raidLose("목표 분압을 넘겨서 용기가 과압으로 터졌어요!");
-    else if(e>=0&&u.n2===n.n2&&u.o2===n.o2&&u.he===n.he)raidWrite({st:"won",t0:now,why:"세 기체의 분압이 목표와 정확히 맞았어요!"});
+    else if(e>=0&&raidCalm(r)&&u.n2===n.n2&&u.o2===n.o2&&u.he===n.he)raidWrite({st:"won",t0:now,boss:{stage:"p3",hp:0,max:RAID_BOSS_MAX},why:"세 기체의 분압이 목표와 정확히 맞았어요!"});   // 마지막 단계를 풀면 남은 정령 체력이 0이 되며 진정된다
     else if(e>raidTimeLimit(r))raidLose("제한 시간 안에 목표 분압을 맞추지 못했어요.");
   }else if((r.st==="won"||r.st==="lost")&&e>30)NET.be.remove(raidPath());
   else if(r.st==="lobby"&&e>900)NET.be.remove(raidPath());
@@ -3512,8 +3510,8 @@ function raidBuild(b){
   }
   const head=el("div","sub","");b.append(head);
   const clock=()=>{const R_=NET.raid,st=R_.st,lim=raidTimeLimit(R_);if(!lim)return"";
-    const e=raidSecs(R_),ic=iceLeft(R_),it=ic>0?`❄ 시간 정지 ${Math.ceil(ic)}초 · `:"";if(raidIsAttack(R_)){const b=raidBossOf(R_);return it+`⚔ 정령 체력 ${Math.ceil(100*b.hp/(b.max||RAID_BOSS_MAX))}% · 가까이 가면 자동 공격 · ${RAID_BOSS_GATE}%에서 문제 시작`}
-    return it+(st==="p2"?`안정화까지 약 ${Math.max(0,Math.ceil(lim-RD.stab))}초`:`문제 풀이 남은 시간 ${Math.max(0,Math.ceil(lim-e))}초`)};
+    const e=raidSecs(R_),ic=iceLeft(R_),it=ic>0?`❄ 시간 정지 ${Math.ceil(ic)}초 · `:"";const ft=raidIsAttack(R_)?(()=>{const b=raidBossOf(R_);return`⚔ 정령 체력 ${Math.ceil(100*b.hp/(b.max||RAID_BOSS_MAX))}% (${RAID_BOSS_GATE}%까지 · 가까이 가면 자동 공격) · `})():"";
+    return it+ft+(st==="p2"?`안정화까지 약 ${Math.max(0,Math.ceil(lim-RD.stab))}초`:`문제 풀이 남은 시간 ${Math.max(0,Math.ceil(lim-e))}초`)};
   if(r.st==="won"||r.st==="lost"){
     head.textContent=r.st==="won"?"🎉 레이드 클리어!":"💥 레이드 실패";
       b.append(el("div","note",`난이도: <b>${raidDifficulty(r).label}</b><br>${esc(String(r.why||"").slice(0,200))}`));
@@ -3531,7 +3529,7 @@ function raidBuild(b){
   const mine=isMem(r);
   if(!mine)b.append(el("div","note","👀 구경 중이에요. 참가자만 조작할 수 있어요."));
   b.append(el("div","note dockhide",`🎚 난이도: <b>${raidDifficulty(r).label}</b> · 단계마다 목표 압력·열원 속도·기체 조합이 달라져요.`));
-  if(raidProblemOpen(r))b.append(el("div","note dockhide","🧪 문제 풀이 시간이에요. 목표를 달성하면 다음 공격 구간으로 넘어가요."));
+  b.append(el("div","note dockhide",raidCalm(r)?"🧪 정령이 진정됐어요. 화학 목표를 달성하면 다음 단계로 넘어가요.":"⚔ 정령을 공격해 체력을 25%까지 낮추면서, 화학 목표도 함께 달성하세요. 둘 다 이뤄야 다음 단계로 넘어가요."));
   // 솥 불안정도: 모든 단계에서 같은 게이지. 가득 차거나 제한 시간이 끝나면 실패한다.
   {const bI=lbar("솥 불안정도",200);b.append(bI.row);
     live.push(()=>{const d=RD.danger,[sr,sg,sb]=steamRGB(d);bI.set(`${Math.round(d*100)}%${d>=.85?" ⚠ 위험!":""}`,d*100,`rgb(${sr},${sg},${sb})`)})}
