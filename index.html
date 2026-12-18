@@ -993,12 +993,14 @@ const keys={};
 const RUN={walk:66,run:110,cost:3,min:20};
 let runOn=false,runWarned=false;
 const FOOD={sugar:8,ration:30,hotration:70,sol_sugar_1:12,sol_sugar_2:16,sol_sugar_3:20,sol_sugar_4:24};
-// 레이드 전투에서 먹으면 하트도 회복하는 음식(F). 레이드 한 번에 HEAL_MAX 번, HEAL_CD 간격으로만 쓸 수 있다.
-const FOOD_HEAL={sol_sugar_1:1,sol_sugar_2:1,sol_sugar_3:1,sol_sugar_4:1,hotration:2},HEAL_MAX=3,HEAL_CD=8000;
+// 레이드 전투에서 먹으면 하트도 회복하는 음식(F). 레이드 한 번에 난이도별 healMax 번, HEAL_CD 간격으로만 쓸 수 있다.
+const FOOD_HEAL={sol_sugar_1:1,sol_sugar_2:1,sol_sugar_3:1,sol_sugar_4:1,hotration:2},HEAL_CD=8000;
 // 음식 효과(레이드에서 F 로 먹을 때): 설탕 용액은 방어(맞은 뒤 무적 시간 늘어남), 따뜻한 전투 식량은 속도(이동 +25%). 내 화면에서만 적용되는 일시 효과.
-const FOOD_FX_MS=25000,FOOD_FX={sol_sugar_1:"def",sol_sugar_2:"def",sol_sugar_3:"def",sol_sugar_4:"def",hotration:"spd"};
-const FX_INFO={def:{n:"방어",e:"🛡",d:"맞은 뒤 무적 시간 +0.8초"},spd:{n:"속도",e:"💨",d:"이동 속도 +25%"}};
-const foodFx={def:0,spd:0};
+const FOOD_FX={sol_sugar_1:"def",sol_sugar_2:"def",sol_sugar_3:"def",sol_sugar_4:"def",hotration:"spd"};
+const FX_INFO={def:{n:"방어",e:"🛡",d:"맞은 뒤 무적 시간이 늘어남"},spd:{n:"속도",e:"💨",d:"이동 속도가 빨라짐"}};
+const foodFx={def:0,spd:0,spdV:1};
+// 난이도별 수치(RAID_DIFFICULTIES): fxSec 효과 시간, defAdd 무적 추가 초, spdMul 이동 배율, healMax 음식 횟수, iceMax 팀 얼음 폭탄 횟수
+const healMax=(r=NET.raid)=>raidDifficulty(r).healMax,iceMax=(r=NET.raid)=>raidDifficulty(r).iceMax;
 const fxLeft=k=>Math.max(0,(foodFx[k]-performance.now())/1000);
 function eatFood(id){
   if(!FOOD[id]||!have(id)||S.food>=100)return false;
@@ -1011,7 +1013,7 @@ let temp=100,warmT=0,coldStep=0;
 // 감기(S.flags.cold)는 저장한다. 체온이 0 이 되면 걸리고, 본섬에서 감기약을 먹어야 낫는다. 광장(여럿이 함께 하는 레이드)에서는 느려지지 않는다.
 const SICK_MUL=.7;
 const sick=()=>!!S.flags.cold&&scene!=="plaza";
-const coldMul=()=>Math.min(sick()?SICK_MUL:1,scene!=="ice"?1:temp<=WARM.freeze?.7:temp<=WARM.cool?.85:1)*(foodFx.spd>performance.now()?1.25:1);
+const coldMul=()=>Math.min(sick()?SICK_MUL:1,scene!=="ice"?1:temp<=WARM.freeze?.7:temp<=WARM.cool?.85:1)*(foodFx.spd>performance.now()?foodFx.spdV:1);
 const canCure=()=>scene!=="ice"&&scene!=="mine"&&scene!=="plaza"&&scene!=="cut";
 function useMedicine(){
   if(!S.flags.cold){toast("지금은 아프지 않아요.",2000);return false}
@@ -1355,7 +1357,7 @@ function winInv(){
     ids.forEach(id=>{const it=ITEMS[id],c=el("div","cell"+(invSel===id?" sel":""),`<div class="em">${it.e}</div><div class="nm">${it.n}</div><b>×${S.inv[id]}</b>`);c.onclick=()=>{invSel=id;refreshWin()};grid.append(c)});
     b.append(grid);
     if(invSel&&S.inv[invSel]){
-      const it=ITEMS[invSel],box=el("div","note",`<b>${it.e} ${it.n}</b> ×${S.inv[invSel]}<br>${it.d}<br>판매가 ${it.p} 코인${FOOD[invSel]?`<br>먹으면 배부름 +${FOOD[invSel]} (지금 ${Math.ceil(S.food)}/100)`:""}${FOOD_HEAL[invSel]?`<br>⚔ 레이드 전투에서 F 로 먹으면 하트 +${FOOD_HEAL[invSel]}, ${FX_INFO[FOOD_FX[invSel]].e} ${FX_INFO[FOOD_FX[invSel]].n} 효과 ${FOOD_FX_MS/1000}초 (${FX_INFO[FOOD_FX[invSel]].d})`:""}${it.atk||it.hearts?`<br>⚔ 레이드 ${it.atk?`정령 피해 +${it.atk}`:`하트 +${it.hearts}`} · ${bestGear(it.atk?"atk":"hearts")===invSel?"<b>적용 중</b>":"더 좋은 장비가 있어 적용되지 않아요"}`:""}`);
+      const it=ITEMS[invSel],box=el("div","note",`<b>${it.e} ${it.n}</b> ×${S.inv[invSel]}<br>${it.d}<br>판매가 ${it.p} 코인${FOOD[invSel]?`<br>먹으면 배부름 +${FOOD[invSel]} (지금 ${Math.ceil(S.food)}/100)`:""}${FOOD_HEAL[invSel]?`<br>⚔ 레이드 전투에서 F 로 먹으면 하트 +${FOOD_HEAL[invSel]}, ${FX_INFO[FOOD_FX[invSel]].e} ${FX_INFO[FOOD_FX[invSel]].n} 효과 (${FX_INFO[FOOD_FX[invSel]].d}, 시간·세기는 레이드 난이도에 따라 달라요)`:""}${it.atk||it.hearts?`<br>⚔ 레이드 ${it.atk?`정령 피해 +${it.atk}`:`하트 +${it.hearts}`} · ${bestGear(it.atk?"atk":"hearts")===invSel?"<b>적용 중</b>":"더 좋은 장비가 있어 적용되지 않아요"}`:""}`);
       if(FOOD[invSel]){const id=invSel,bt=el("button","btn"+(S.food>=100?" dis":""),"먹기");bt.onclick=()=>{if(eatFood(id))refreshWin()};box.append(el("br"),bt)}
       if(it.warm){const bt=el("button","btn"+(scene==="ice"&&warmT<=0?"":" dis"),scene==="ice"?"쓰기":"얼음섬에서 쓰기");bt.onclick=()=>{if(useWarmer())closeWin()};box.append(el("br"),bt)}
       if(it.cure){const bt=el("button","btn"+(S.flags.cold&&canCure()?"":" dis"),"먹기");bt.onclick=()=>{if(useMedicine())refreshWin()};box.append(el("br"),bt)}
@@ -2392,7 +2394,7 @@ function btToggle(){
 const btRaidBase=()=>`${raidPath()}/bt`;
 function btHurt(amt){
   if(BT.invul>0||BT.roll>0||BT.down>0)return false;
-  BT.hp=Math.max(0,BT.hp-amt);BT.invul=BT_CFG.hurtInvul+(foodFx.def>performance.now()?.8:0);BT.shake=.18;BT.flash=.25;btSaveHp();
+  BT.hp=Math.max(0,BT.hp-amt);BT.invul=BT_CFG.hurtInvul+(foodFx.def>performance.now()?raidDifficulty().defAdd:0);BT.shake=.18;BT.flash=.25;btSaveHp();
   BT.fx.push({x:P.x,y:P.y-18,t:0,txt:"-"+amt,col:"#ff5a4a"});
   if(BT.hp<=0){
     const solo=BT.raidMode?liveMem(NET.raid||{}).length<=1:true;BT.down=solo?BT_CFG.downT:BT_CFG.downT*2;P.moving=false;
@@ -2449,7 +2451,7 @@ function btFlushPendingGas(r){
 const raidUse=r=>{const u=S.flags.raidUse;return u&&u.seq===r.seq?u:{seq:r.seq,food:0,at:0}};
 function healInfo(r=NET.raid){
   const u=raidUse(r),now=NET.be.now();
-  return{left:Math.max(0,HEAL_MAX-u.food),wait:Math.max(0,Math.min(HEAL_CD,u.at+HEAL_CD-now))/1000,have:Object.keys(FOOD_HEAL).reduce((s,k)=>s+have(k),0)};
+  return{left:Math.max(0,healMax(r)-u.food),wait:Math.max(0,Math.min(HEAL_CD,u.at+HEAL_CD-now))/1000,have:Object.keys(FOOD_HEAL).reduce((s,k)=>s+have(k),0)};
 }
 // 모자란 하트가 2 이상이면 많이 회복하는 음식을, 1이면 적게 회복하는 음식을 먼저 고른다
 function healPick(missing){
@@ -2462,7 +2464,7 @@ function btEat(){
   const r=NET.raid,h=healInfo(r);
   if(BT.down>0){toast("쓰러진 동안에는 먹을 수 없어요.");return}
   const full=BT.hp>=BT.maxHp;
-  if(h.left<=0){toast(`이번 레이드에서는 음식을 ${HEAL_MAX}번 모두 썼어요.`);return}
+  if(h.left<=0){toast(`이번 레이드에서는 음식을 ${healMax(r)}번 모두 썼어요.`);return}
   if(h.wait>0){toast(`아직 삼키는 중이에요. ${Math.ceil(h.wait)}초 뒤에 먹을 수 있어요.`);return}
   let id;
   if(full){id=Object.keys(FOOD_HEAL).filter(k=>have(k)>0&&foodFx[FOOD_FX[k]]<=performance.now())[0]||null;
@@ -2470,19 +2472,19 @@ function btEat(){
   else{id=healPick(BT.maxHp-BT.hp);
     if(!id){toast("회복할 음식이 없어요. 설탕 용액(요리방 실험대)이나 따뜻한 전투 식량(발열 팩 조리대)을 준비해요.",3600);return}}
   const u=raidUse(r),gain=Math.min(FOOD_HEAL[id],BT.maxHp-BT.hp),fx=FOOD_FX[id];
-  foodFx[fx]=performance.now()+FOOD_FX_MS;
+  const dd=raidDifficulty(r);foodFx[fx]=performance.now()+dd.fxSec*1000;if(fx==="spd")foodFx.spdV=dd.spdMul;
   S.flags.raidUse={seq:r.seq,food:u.food+1,at:NET.be.now()};
   take(id,1);BT.hp+=gain;S.food=Math.min(100,S.food+FOOD[id]);btSaveHp();updateHud();
   BT.fx.push({x:P.x,y:P.y-26,t:0,txt:`${ITEMS[id].e} ${gain?`♥+${gain} `:""}${FX_INFO[fx].e}${FX_INFO[fx].n}`,col:"#8ee08e"});
-  toast(`${ITEMS[id].e} ${ITEMS[id].n}${gain?`으로 회복했고`:`을 먹었고`} ${FX_INFO[fx].e} ${FX_INFO[fx].n} 효과(${FOOD_FX_MS/1000}초): ${FX_INFO[fx].d}. (남은 횟수 ${HEAL_MAX-u.food-1})`,3600);
+  toast(`${ITEMS[id].e} ${ITEMS[id].n}${gain?`으로 회복했고`:`을 먹었고`} ${FX_INFO[fx].e} ${FX_INFO[fx].n} 효과(${dd.fxSec}초): ${fx==="def"?`맞은 뒤 무적 +${dd.defAdd}초`:`이동 +${Math.round((dd.spdMul-1)*100)}%`}. (남은 횟수 ${healMax(r)-u.food-1})`,3600);
 }
-// 얼음 폭탄: 던진 서버 시각을 raid/ice 에 적는다(팀 전체 ICE_MAX 번). 멈춘 구간은 모든 참가자가 이 시각들로 똑같이 계산해
-// 공격 패턴의 시계와 문제 풀이 제한 시간에서 뺀다. 서버 값은 누구나 쓸 수 있으므로 범위를 벗어난 값은 버리고 ICE_MAX 개까지만 센다.
-const ICE_MS=10000,ICE_MAX=3;
+// 얼음 폭탄: 던진 서버 시각을 raid/ice 에 적는다(팀 전체 iceMax 번). 멈춘 구간은 모든 참가자가 이 시각들로 똑같이 계산해
+// 공격 패턴의 시계와 문제 풀이 제한 시간에서 뺀다. 서버 값은 누구나 쓸 수 있으므로 범위를 벗어난 값은 버리고 iceMax 개까지만 센다.
+const ICE_MS=10000;
 function iceUses(r){
   if(!r||!r.ice||typeof r.ice!=="object"||!NET.be)return[];
   const now=NET.be.now();
-  return Object.values(r.ice).filter(t=>Number.isFinite(t)&&t>=r.seq-5000&&t<=now+5000).sort((a,b)=>a-b).slice(0,ICE_MAX);
+  return Object.values(r.ice).filter(t=>Number.isFinite(t)&&t>=r.seq-5000&&t<=now+5000).sort((a,b)=>a-b).slice(0,iceMax(r));
 }
 function raidFrozenMs(r,from,to){let sum=0,end=from;for(const at of iceUses(r)){const a=Math.max(at,end),b=Math.min(at+ICE_MS,to);if(b>a){sum+=b-a;end=b}}return sum}
 // base 부터 흐른 초에서 얼음으로 멈춘 시간을 뺀 값
@@ -2500,13 +2502,13 @@ function btIceBomb(){
   if(BT.down>0){toast("쓰러진 동안에는 던질 수 없어요.");return}
   if(!have("icebomb")){toast("얼음 폭탄이 없어요. 공방 제작대에서 푸른 빙정 1 + 얼음 3 + 유리병 1로 만들어요.",3400);return}
   if(iceLeft(r)>0){toast("이미 얼어 있어요. 녹은 뒤에 던지세요.");return}
-  if(iceUses(r).length>=ICE_MAX){toast(`이번 레이드에서는 팀이 얼음 폭탄을 ${ICE_MAX}번 모두 썼어요.`);return}
+  if(iceUses(r).length>=iceMax(r)){toast(`이번 레이드에서는 팀이 얼음 폭탄을 ${iceMax(r)}번 모두 썼어요.`);return}
   if(Math.hypot(BT_GOLEM[0]-P.x,BT_GOLEM[1]-P.y)>=BT_CFG.bossRange){toast("솥 정령에게 더 가까이 가서 던지세요.");return}
   BT.iceBusy=true;
   Promise.resolve(NET.be.transaction(`${raidPath()}/ice`,cur=>{
     if(!NET.raid||NET.raid.seq!==seq||!actRaid(NET.raid))return;
     const ice=Object.assign({},cur||{}),n=Object.keys(ice).length,now=NET.be.now();
-    if(n>=ICE_MAX||Object.values(ice).some(t=>now<t+ICE_MS))return;
+    if(n>=iceMax(NET.raid)||Object.values(ice).some(t=>now<t+ICE_MS))return;
     ice["k"+n]=now;return ice;
   })).then(tx=>{
     if(!tx.committed){toast("지금은 던질 수 없었어요. 폭탄은 그대로 있어요.");return}
@@ -2978,7 +2980,7 @@ function btOverlay(){
   ctx.strokeText(tx,mobUI?cx:24,yInfo);ctx.fillText(tx,mobUI?cx:24,yInfo);
   // 레이드 아이템 남은 수(PC: 하트 오른쪽, 모바일: 하트 위)
   if(BT.raidMode&&NET.ok&&NET.be&&actRaid(NET.raid)){
-    const h=healInfo(),bl=ICE_MAX-iceUses(NET.raid).length,ic=iceLeft(),il=`F 음식 ${h.have}개 · ${h.left}번${h.wait>0?` (${Math.ceil(h.wait)}초)`:""}   G 얼음 폭탄 ${have("icebomb")}개 · 팀 ${bl}번${ic>0?`   ❄ 정지 ${Math.ceil(ic)}초`:""}${["def","spd"].filter(k=>fxLeft(k)>0).map(k=>`   ${FX_INFO[k].e}${FX_INFO[k].n} ${Math.ceil(fxLeft(k))}초`).join("")}`;
+    const h=healInfo(),bl=iceMax()-iceUses(NET.raid).length,ic=iceLeft(),il=`F 음식 ${h.have}개 · ${h.left}번${h.wait>0?` (${Math.ceil(h.wait)}초)`:""}   G 얼음 폭탄 ${have("icebomb")}개 · 팀 ${bl}번${ic>0?`   ❄ 정지 ${Math.ceil(ic)}초`:""}${["def","spd"].filter(k=>fxLeft(k)>0).map(k=>`   ${FX_INFO[k].e}${FX_INFO[k].n} ${Math.ceil(fxLeft(k))}초`).join("")}`;
     ctx.fillStyle=ic>0?"#bfeaff":"#fff0c4";ctx.font=`bold ${mobUI?12:14}px ${FONT}`;
     const ix=mobUI?cx:hx+BT.maxHp*28+14,iy=mobUI?yHeart-28:yHeart-4;
     ctx.strokeText(mobUI?(ic>0?`❄ 시간 정지 ${Math.ceil(ic)}초`:`음식 ${h.left}번 · 팀 폭탄 ${bl}번`):il,ix,iy);ctx.fillText(mobUI?(ic>0?`❄ 시간 정지 ${Math.ceil(ic)}초`:`음식 ${h.left}번 · 팀 폭탄 ${bl}번`):il,ix,iy);
@@ -3153,9 +3155,9 @@ const P1_TIME=150,P2_TIME=45,P2_RISE=40,P2_GRACE=3,P3_TIME=150,CAP1=8,VMAX=5,PBU
 // 난이도는 모집을 시작할 때 고정해 모든 참가자가 같은 수치와 문제를 사용한다. 기존 레이드는 보통으로 취급한다.
 const RAID_DIFFICULTY_KEYS=["easy","normal","hard"];
 const RAID_DIFFICULTIES={
-  easy:{label:"쉬움",goalX:.045,bossDamage:6,p1Time:210,p2Time:30,p2Rise:55,p2Grace:5,overheat:8,p3Time:180,marks:0,bands:0,bullets:-2},
-  normal:{label:"보통",goalX:GOAL_X,bossDamage:RAID_BOSS_DAMAGE,p1Time:P1_TIME,p2Time:P2_TIME,p2Rise:P2_RISE,p2Grace:P2_GRACE,overheat:6,p3Time:P3_TIME,marks:0,bands:0,bullets:0},
-  hard:{label:"어려움",goalX:.10,bossDamage:3,p1Time:120,p2Time:60,p2Rise:28,p2Grace:1,overheat:4,p3Time:105,marks:1,bands:1,bullets:4}
+  easy:{label:"쉬움",goalX:.045,bossDamage:6,p1Time:210,p2Time:30,p2Rise:55,p2Grace:5,overheat:8,p3Time:180,marks:0,bands:0,bullets:-2,fxSec:35,defAdd:1.1,spdMul:1.3,healMax:4,iceMax:4},
+  normal:{label:"보통",goalX:GOAL_X,bossDamage:RAID_BOSS_DAMAGE,p1Time:P1_TIME,p2Time:P2_TIME,p2Rise:P2_RISE,p2Grace:P2_GRACE,overheat:6,p3Time:P3_TIME,marks:0,bands:0,bullets:0,fxSec:25,defAdd:.8,spdMul:1.25,healMax:3,iceMax:3},
+  hard:{label:"어려움",goalX:.10,bossDamage:3,p1Time:120,p2Time:60,p2Rise:28,p2Grace:1,overheat:4,p3Time:105,marks:1,bands:1,bullets:4,fxSec:18,defAdd:.5,spdMul:1.15,healMax:2,iceMax:2}
 };
 function raidDifficulty(r=NET.raid){return RAID_DIFFICULTIES[r&&RAID_DIFFICULTY_KEYS.includes(r.difficulty)?r.difficulty:"normal"]}
 const p1GoalX=r=>raidDifficulty(r).goalX,p1GoalP=r=>P0*(1-p1GoalX(r));
@@ -3550,7 +3552,7 @@ function raidBuild(b){
     live.push(()=>{const d=RD.danger,[sr,sg,sb]=steamRGB(d);bI.set(`${Math.round(d*100)}%${d>=.85?" ⚠ 위험!":""}`,d*100,`rgb(${sr},${sg},${sb})`)})}
   if(mine){   // 얼음 폭탄: 문제 풀이 중에도 던져 제한 시간을 멈출 수 있다
     const bb=el("button","btn",""),bi=el("span","note",""),row=el("div","row");bb.onclick=()=>btIceBomb();row.append(bb,bi);b.append(row);
-    live.push(()=>{const R_=NET.raid,left=ICE_MAX-iceUses(R_).length,ic=iceLeft(R_);bb.textContent=`💣 얼음 폭탄 던지기 (보유 ${have("icebomb")})`;bb.classList.toggle("dis",!have("icebomb")||left<=0||ic>0);bi.textContent=ic>0?`❄ 시간 정지 ${Math.ceil(ic)}초`:`팀 남은 횟수 ${left}/${ICE_MAX} · 솥 가까이에서 (G)`});
+    live.push(()=>{const R_=NET.raid,left=iceMax(R_)-iceUses(R_).length,ic=iceLeft(R_);bb.textContent=`💣 얼음 폭탄 던지기 (보유 ${have("icebomb")})`;bb.classList.toggle("dis",!have("icebomb")||left<=0||ic>0);bi.textContent=ic>0?`❄ 시간 정지 ${Math.ceil(ic)}초`:`팀 남은 횟수 ${left}/${iceMax(R_)} · 솥 가까이에서 (G)`});
   }
   if(r.st==="p1"){
     head.textContent="① 증기 방어막 — 증기 압력을 낮춰라";
