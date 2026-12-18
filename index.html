@@ -2202,6 +2202,8 @@ function remotePal(r){return{skin:"#ffd9b8",hair:HAIRS[r.s%4],top:SHIRTS[r.s],bo
 
 // ---------- 광장 맵 ----------
 const PW=50,PH=34;
+// 레이드섬 설비(3D 그림과 막히는 자리의 기준): 압력계 탑, 증류탑(x,z,높이), 증기 분출구
+const PLZ_FAC={towers:[[11,11],[38,11],[11,22],[38,22]],cols:[[20,5,4.6],[24,4.2,5.6],[28,5,4.6]],vents:[[14,5],[35,5],[7,15],[42,17],[13,28],[37,28],[17,4]]};
 const PLZ={built:false,tiles:new Uint8Array(PW*PH),solid:new Uint8Array(PW*PH),objs:[],inter:[],ground:null,gsp:null,spawn:[25*16,25*16+8],hud:0,myEmo:null};
 const HINT_OUT=$("hint").textContent,HINT_PLAZA="방향키/WASD 이동 · E 상호작용 · 숫자 1~8 이모티콘 · I 보관함 · H 도움말";
 const ptile=(x,y)=>x<0||y<0||x>=PW||y>=PH?0:PLZ.tiles[y*PW+x];
@@ -2214,8 +2216,8 @@ function buildPlazaOnce(){
   for(let y=0;y<PH;y++)for(let x=0;x<PW;x++)if(Tl[idx(x,y)]===T.GRASS){let n=false;for(let dy=-2;dy<=2&&!n;dy++)for(let dx=-2;dx<=2;dx++)if(ptile(x+dx,y+dy)===T.WATER){n=true;break}if(n)beach.push(idx(x,y))}
   beach.forEach(i=>Tl[i]=T.SAND);
   for(let y=9;y<=24;y++)for(let x=13;x<=36;x++)Tl[idx(x,y)]=T.PLAZA;
-  for(let y=25;y<=26;y++)for(let x=24;x<=25;x++)Tl[idx(x,y)]=T.PATH;
-  for(let y=27;y<=31;y++)for(let x=24;x<=25;x++)Tl[idx(x,y)]=T.DECK;
+  for(let y=25;y<=26;y++)for(let x=22;x<=27;x++)Tl[idx(x,y)]=T.PATH;   // 부두에서 가운데로 이어지는 넓은 길
+  for(let y=27;y<=31;y++)for(let x=22;x<=27;x++)Tl[idx(x,y)]=T.DECK;
   const solid=(x,y,w=1,h=1)=>{for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(x+i>=0&&y+j>=0&&x+i<PW&&y+j<PH)PLZ.solid[idx(x+i,y+j)]=1};
   const occ=new Uint8Array(PW*PH),res=(x1,y1,x2,y2)=>{for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++)occ[idx(x,y)]=1};
   const add=(o,rx_,ry_,rw,rh,label,act,sol=true)=>{PLZ.objs.push(o);if(sol)solid(o.tx,o.ty,o.tw,o.th);res(o.tx,o.ty,o.tx+o.tw-1,o.ty+o.th-1);if(label)PLZ.inter.push({rx:rx_,ry:ry_,rw,rh,label,act})};
@@ -2233,13 +2235,17 @@ function buildPlazaOnce(){
   PLZ.dA=mkAnim(3);
   add({k:"plz",sub:"dalton",tx:27,ty:21,tw:1,th:1,sy:22*16},27*16,21*16-8,16,24,()=>S.flags.met?"돌턴 박사와 이야기하기":"👋 돌턴 박사에게 인사하기",()=>talkDaltonPlaza());
   for(let x=13;x<=36;x+=2)PLZ.objs.push({k:"flag",tx:x,ty:9,tw:1,th:1,sy:9*16-200,c:x});
+  // 설비 자리: 탑·증류탑은 막히고, 부두에서 가운데로 가는 길(x 19~30, y 23 아래)과 설비 둘레에는 나무·바위를 두지 않는다
+  for(const[x,z]of PLZ_FAC.towers)solid(Math.floor(x-.6),Math.floor(z-.6),2,2);
+  for(const[x,z]of PLZ_FAC.cols)solid(Math.floor(x-.6),Math.floor(z-.6),2,2);
+  const facNear=(x,y)=>(x>=19&&x<=30&&y>=23)||PLZ_FAC.towers.some(([a,b])=>Math.abs(a-x)<=2&&Math.abs(b-y)<=2)||PLZ_FAC.cols.some(([a,b])=>Math.abs(a-x)<=3&&Math.abs(b-y)<=3)||PLZ_FAC.vents.some(([a,b])=>Math.abs(a-x)<=1&&Math.abs(b-y)<=1);
   // 나무·바위·풀
   let tc=0,tr=0;
   while(tc<46&&tr<4000){tr++;const x=2+Math.floor(rnd()*(PW-4)),y=2+Math.floor(rnd()*(PH-4));
-    if(Tl[idx(x,y)]!==T.GRASS||occ[idx(x,y)]||(x>=11&&x<=38&&y>=7&&y<=26))continue;
+    if(Tl[idx(x,y)]!==T.GRASS||occ[idx(x,y)]||(x>=11&&x<=38&&y>=7&&y<=26)||facNear(x,y))continue;
     occ[idx(x,y)]=1;PLZ.solid[idx(x,y)]=1;PLZ.objs.push({k:"tree",tx:x,ty:y,tw:1,th:1,sy:(y+1)*16,v:rnd()<.25?1:0,id:"pt"+tc});tc++}
   for(let i=0;i<10;i++){const x=2+Math.floor(rnd()*(PW-4)),y=2+Math.floor(rnd()*(PH-4));
-    if(Tl[idx(x,y)]!==T.GRASS||occ[idx(x,y)]||(x>=11&&x<=38&&y>=7&&y<=26))continue;
+    if(Tl[idx(x,y)]!==T.GRASS||occ[idx(x,y)]||(x>=11&&x<=38&&y>=7&&y<=26)||facNear(x,y))continue;
     occ[idx(x,y)]=1;PLZ.solid[idx(x,y)]=1;PLZ.objs.push({k:"rock",tx:x,ty:y,tw:1,th:1,sy:(y+1)*16})}
   for(let i=0;i<150;i++){const x=1+Math.floor(rnd()*(PW-2)),y=1+Math.floor(rnd()*(PH-2));
     if(Tl[idx(x,y)]!==T.GRASS||occ[idx(x,y)])continue;

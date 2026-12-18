@@ -391,8 +391,12 @@ function drawRoom(dt){
   renderer.render(inScene,camera);
 }
 // ---------- 광장(3단계): 평소 광장·대기실·결과 화면. 레이드·연습 전투(4단계)의 몬스터와 공격 패턴은 battle3d.js 가 그린다. ----------
-const plzScene=new THREE.Scene();plzScene.background=new THREE.Color("#a9dcff");plzScene.fog=new THREE.Fog("#bfe6ff",30,58);
-const plzHemi=new THREE.HemisphereLight("#ffffff","#8fbf6a",1.5),plzSun=new THREE.DirectionalLight("#fff2d6",2.1);
+// 레이드섬(화산섬): 해질녘 하늘, 어두운 남색 바위, 구리 설비, 틈에서 비치는 주황빛, 청록 증기. 땅 모양·충돌은 광장 그대로이고 모양만 바꾼다.
+const plzSky=document.createElement("canvas");plzSky.width=4;plzSky.height=256;
+{const g=plzSky.getContext("2d"),gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,"#0c1230");gr.addColorStop(.55,"#232b5c");gr.addColorStop(.85,"#6a3f66");gr.addColorStop(1,"#d9784a");g.fillStyle=gr;g.fillRect(0,0,4,256)}
+const plzSkyTex=new THREE.CanvasTexture(plzSky);plzSkyTex.colorSpace=THREE.SRGBColorSpace;
+const plzScene=new THREE.Scene();plzScene.background=plzSkyTex;plzScene.fog=new THREE.Fog("#1c2448",26,62);
+const plzHemi=new THREE.HemisphereLight("#a9bcf5","#46344a",1.7),plzSun=new THREE.DirectionalLight("#ffae78",1.9);
 plzSun.castShadow=true;plzSun.shadow.mapSize.set(1536,1536);Object.assign(plzSun.shadow.camera,{left:-17,right:17,top:17,bottom:-17,near:1,far:60});plzSun.shadow.bias=-.0004;plzSun.shadow.normalBias=.03;
 plzScene.add(plzHemi,plzSun,plzSun.target);
 let plaza=null,battle=null;
@@ -401,42 +405,110 @@ function pose(c,down,roll=-1,attack=0){const b=c.body;b.rotation.x=0;b.position.
   if(down){b.rotation.x=-Math.PI/2;b.position.y=.32;b.position.z=.7;c.legs.forEach(l=>l.rotation.x=0)}
   else if(roll>=0){const a=roll*Math.PI*2,h=.72;b.rotation.x=a;b.position.y=h-h*Math.cos(a)*.75;b.position.z=-h*Math.sin(a)}
   else if(attack>0){c.arms[0].rotation.x=-1.5;c.arms[1].rotation.x=-1.5}}
+const VOL={[T.GRASS]:["#2c3652","#283250"],[T.SAND]:["#3b4568","#363f61"],[T.PLAZA]:["#394364","#343d5c"],[T.PATH]:["#4d5878","#485371"],[T.DECK]:["#6b4b35","#5f4331"]};
+const OCT=new THREE.OctahedronGeometry(1),DISC=new THREE.CylinderGeometry(1,1,1,72),RING=(a,b)=>new THREE.RingGeometry(a,b,96).rotateX(-Math.PI/2);
 function buildPlaza3(){
-  const ground=new THREE.Group(),still=new THREE.Group(),flagList=[],ls={tree:[],apple:[],rock:[],bush:[],tuft:[],fl:[[],[],[],[]]};
+  const ground=new THREE.Group(),still=new THREE.Group(),flagList=[],ls={spire:[],rock:[],crys:[],ember:[],peb:[]};
   const at=(x,y)=>x<0||y<0||x>=PW||y>=PH?T.WATER:PLZ.tiles[y*PW+x];
+  const crackMat=new THREE.MeshBasicMaterial({color:"#ff7a2a"}),coreMat=new THREE.MeshBasicMaterial({color:"#ffd27a"}),tealMat=new THREE.MeshBasicMaterial({color:"#46e6d6"});
+  const copper=M("#b5653f",{emissive:"#2a1208"}),brass=M("#d9a93c",{emissive:"#2a2008"}),iron=M("#3a4156"),dark=M("#262d48");
   for(let y=0;y<PH;y++)for(let x=0;x<PW;x++){
     const t=at(x,y),cx=x+.5,cz=y+.5;if(t===T.WATER)continue;
-    const c=COL[t]||COL[T.GRASS];
-    if(t===T.DECK){part(ground,BOX,c[(x+y)&1],[cx,-.08,cz],[.98,.16,.96],false);if((x+y)%2===0)part(ground,CYL,"#7a4a24",[cx,-.45,cz],[.12,.7,.12],false);continue}
+    const c=VOL[t]||VOL[T.GRASS];
+    if(t===T.DECK){part(ground,BOX,c[(x+y)&1],[cx,-.08,cz],[.98,.16,.96],false);if((x+y)%2===0)part(ground,CYL,"#2a2030",[cx,-.45,cz],[.12,.7,.12],false);continue}
     part(ground,BOX,c[(x+y)&1],[cx,-.08,cz],[1.002,.16,1.002],false);
-    part(ground,BOX,(x+y)&1?"#d9a66b":"#c8915a",[cx,-.6,cz],[1,.9,1],false);
+    part(ground,BOX,(x+y)&1?"#232a44":"#1f253d",[cx,-.6,cz],[1,.9,1],false);
   }
   bake(ground,plzScene);
-  const s2=part(plzScene,new THREE.PlaneGeometry(260,260),"#4fc3e8",[PW/2,-.62,PH/2],null,false);s2.rotation.x=-Math.PI/2;
-  for(const o of PLZ.objs){const x=o.tx+.5,z=o.ty+.6,r=rnd()*6.28,s=.86+rnd()*.24;
-    if(o.k==="tree")(o.v===1?ls.apple:ls.tree).push([x,z,s,r]);
+  const foam=islandShell(plzScene,PW,PH,at,{land:t=>t!==T.WATER&&t!==T.DECK,seed:131,sea:"#173a5a",seaOp:.88,
+    wall:["#2a3350","#262e48","#222a42","#1d243a","#181e32","#12172a"],
+    layers:[[t=>t===T.SAND||t===T.GRASS||t===T.PATH||t===T.PLAZA,.012,"#3b4568",.1],[t=>t===T.GRASS,.022,"#2b3552",.1],[t=>t===T.PATH,.032,"#4d5878",.06],[t=>t===T.PLAZA,.042,"#394364",.05]]});
+  // ----- 전투 광장: 둥글게 열린 바닥, 주황 테두리, 청록 눈금 -----
+  const AC=[24.5,16.6],AR=7.7;
+  part(still,DISC,"#36426c",[AC[0],.05,AC[1]],[AR,.04,AR],false);
+  part(still,RING(.97,1),crackMat,[AC[0],.075,AC[1]],[AR,1,AR],false);
+  part(still,RING(.985,1),coreMat,[AC[0],.078,AC[1]],[AR,1,AR],false);
+  const tealRing=new THREE.MeshBasicMaterial({color:"#46e6d6",transparent:true,opacity:.42,depthWrite:false});
+  for(const k of[.66,.34])part(still,RING(.99,1),tealRing,[AC[0],.075,AC[1]],[AR*k,1,AR*k],false);
+  for(let i=0;i<24;i++){const a=i/24*6.2832,r=AR+.28;const s=part(still,BOX,"#434d70",[AC[0]+Math.cos(a)*r,.11,AC[1]+Math.sin(a)*r],[.62,.22,.42]);s.rotation.y=-a}
+  for(let i=0;i<8;i++){const a=i/8*6.2832+.39,r=AR*.52;const s=part(still,BOX,tealRing,[AC[0]+Math.cos(a)*r,.08,AC[1]+Math.sin(a)*r],[AR*.34,.01,.05],false);s.rotation.y=-a}
+  // 골렘 받침
+  part(still,DISC,"#444d70",[24,.04,12.5],[3.5,.1,3.5],false);part(still,RING(.94,1),M("#c9703f",{emissive:"#4a2208"}),[24,.095,12.5],[3.5,1,3.5],false);
+  // ----- 용암 틈: 광장 밖으로 갈라진 주황빛 -----
+  const onDock=(x,z)=>x>20.8&&x<28.6&&z>23;
+  for(let i=0;i<13;i++){let a=i/13*6.2832+rnd()*.4,x=AC[0]+Math.cos(a)*(AR+.45),z=AC[1]+Math.sin(a)*(AR+.45),n=4+Math.floor(rnd()*4);
+    for(let j=0;j<n;j++){const ang=a+(rnd()-.5)*.9,l=.8+rnd()*.9,nx=x+Math.cos(ang)*l,nz=z+Math.sin(ang)*l;
+      if(at(Math.floor(nx),Math.floor(nz))===T.WATER||at(Math.floor(nx),Math.floor(nz))===T.DECK||onDock(nx,nz))break;
+      const w=.1-j*.008;for(const[m,ww,y_]of[[crackMat,w,.058],[coreMat,w*.38,.061]]){const s=part(still,BOX,m,[(x+nx)/2,y_,(z+nz)/2],[l+.06,.02,ww],false);s.rotation.y=-Math.atan2(nz-z,nx-x)}
+      x=nx;z=nz;a=ang}}
+  // ----- 구리 설비: 압력계 탑, 증류탑, 배관 -----
+  const dial=new THREE.CircleGeometry(.3,32);
+  for(const[x,z]of PLZ_FAC.towers){const g=group(x,0,z,still);g.rotation.y=Math.atan2(AC[0]-x,AC[1]-z);
+    part(g,CYL,"#2a3048",[0,.17,0],[.78,.34,.78]);part(g,CYL,copper,[0,1.95,0],[.46,3.2,.46]);
+    for(const y of[1.0,2.2,3.0])part(g,CYL,brass,[0,y,0],[.52,.07,.52]);
+    part(g,SPH,copper,[0,3.62,0],[.5,.42,.5]);part(g,CYL,brass,[0,2.52,.47],[.34,.07,.34]).rotation.x=Math.PI/2;
+    const f=new THREE.Mesh(dial,new THREE.MeshBasicMaterial({color:"#efe9da"}));f.position.set(0,2.52,.52);g.add(f);
+    part(g,BOX,"#c8432c",[.05,2.57,.525],[.03,.22,.01],false).rotation.z=-.5;
+    part(g,CYL,tealMat,[0,3.98,0],[.06,.14,.06],false)}
+  const cols=[];
+  for(const[x,z,h]of PLZ_FAC.cols){const g=group(x,0,z,still);
+    part(g,CYL,"#2a3048",[0,.2,0],[.86,.4,.86]);part(g,CYL,copper,[0,h/2+.2,0],[.6,h,.6]);
+    for(const y of[1,h*.5,h-.6])part(g,CYL,brass,[0,y,0],[.66,.08,.66]);
+    part(g,SPH,copper,[0,h+.28,0],[.6,.4,.6]);part(g,CYL,iron,[0,h+.62,0],[.07,.5,.07]);part(g,SPH,tealMat,[0,h+.95,0],[.12,.12,.12],false);cols.push([x,z,h])}
+  const tube=(pts,r,mat=copper)=>{const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),28,r,10,false),mat);m.castShadow=true;still.add(m);return m};
+  tube([[20,3,5],[22,3.4,4.6],[24,3.4,4.2]],.11);tube([[24,3.4,4.2],[26,3.4,4.6],[28,3,5]],.11);
+  tube([[24,2.2,4.4],[24,1.4,6.4],[24,.9,8.4],[24.1,1.2,10.4],[24.1,2.1,11.5]],.13);
+  for(const[x,z]of PLZ_FAC.towers){const z2=z<16?5.4:27;tube([[x,3.2,z],[x+(x<24?2:-2),2.6,(z+z2)/2],[x<24?17:32,.14,z2]],.09)}
+  // ----- 증기 분출구 -----
+  const puffs=[],puffMat=new THREE.MeshBasicMaterial({color:"#8ff2e4",transparent:true,opacity:.55,depthWrite:false});
+  PLZ_FAC.vents.forEach(([x,z],k)=>{part(still,CYL,"#1d2238",[x,.12,z],[.58,.24,.58]);part(still,CYL,tealMat,[x,.245,z],[.38,.02,.38],false);
+    for(let i=0;i<6;i++){const m=new THREE.Mesh(SPH,puffMat);plzScene.add(m);puffs.push({m,x,z,ph:i/6+k*.17})}});
+  // ----- 부두: 어두운 널판과 청록 등불 -----
+  for(const x of[22.12,27.88])for(const z of[27.6,29.6,31.4]){part(still,CYL,iron,[x,.55,z],[.045,1.1,.045]);part(still,SPH,tealMat,[x,1.18,z],[.1,.12,.1],false)}
+  for(const x of[22.12,27.88])for(const z of[24.6]){part(still,CYL,iron,[x,.55,z],[.045,1.1,.045]);part(still,SPH,tealMat,[x,1.18,z],[.1,.12,.1],false)}
+  // ----- 바위·수정·불씨 -----
+  for(const o of PLZ.objs){const x=o.tx+.5,z=o.ty+.6,r=rnd()*6.28,s=.86+rnd()*.3;
+    if(o.k==="tree")ls.spire.push([x,z,s,r]);
     else if(o.k==="rock")ls.rock.push([x,z,s,r]);
-    else if(o.k==="bush")ls.bush.push([x,z,s,r]);
-    else if(o.k==="tuft")ls.tuft.push([x,z,s,r]);
-    else if(o.k==="pflower")ls.fl[o.c%4].push([x,z,s,r]);
-    else if(o.k==="flag"){part(still,CYL,"#8a6a3a",[x,.9,z],[.05,1.8,.05]);flagList.push(part(plzScene,BOX,["#f5a0ae","#facc56","#5e94cd","#5d9d5b","#9c82c9"][(o.c/2|0)%5],[x+.3,1.58,z],[.55,.36,.05]))}
+    else if(o.k==="bush")ls.crys.push([x,z,s,r]);
+    else if(o.k==="tuft")ls.peb.push([x,z,s,r]);
+    else if(o.k==="pflower")(o.c%2?ls.ember:ls.crys).push([x,z,s,r]);
+    else if(o.k==="flag"){part(still,CYL,iron,[x,.9,z],[.05,1.8,.05]);part(still,SPH,tealMat,[x,1.86,z],[.1,.1,.1],false);flagList.push(part(plzScene,BOX,o.c%4===1?"#b5653f":"#1f6f78",[x+.3,1.5,z],[.5,.3,.04]))}
     else if(o.k==="notice"||o.k==="booth")prop(o,still);
   }
-  for(const k of["tree","apple","rock","bush","tuft"])instances(protos[k],ls[k],plzScene);
-  ls.fl.forEach((l,i)=>instances(protos.fl[i],l,plzScene));
+  const mk=f=>{const g=new THREE.Group();f(g);return g};
+  const proto={
+    spire:mk(g=>{part(g,CONE,"#262d48",[0,.95,0],[.5,1.9,.5]);part(g,CONE,"#303858",[.34,.55,.12],[.3,1.1,.3]);part(g,CONE,"#232a42",[-.3,.4,-.15],[.24,.8,.24]);part(g,CONE,crackMat,[0,1.74,0],[.07,.34,.07],false)}),
+    rock:mk(g=>{part(g,ROCK,"#303852",[0,.22,0],[.42,.34,.38]);part(g,ROCK,"#3a4468",[.3,.12,.1],[.26,.22,.24])}),
+    crys:mk(g=>{const m=M("#46e6d6",{emissive:"#1fa89c"});part(g,OCT,m,[0,.3,0],[.15,.42,.15],false);part(g,OCT,m,[.2,.18,.06],[.1,.26,.1],false).rotation.z=-.4;part(g,OCT,m,[-.16,.14,-.04],[.09,.2,.09],false).rotation.z=.4}),
+    ember:mk(g=>{part(g,ROCK,"#3a2a2e",[0,.07,0],[.17,.12,.15]);part(g,ROCK,M("#ff9a4a",{emissive:"#ff6a1a"}),[.02,.15,0],[.07,.05,.07],false)}),
+    peb:mk(g=>{part(g,ROCK,"#3a4466",[0,.05,0],[.1,.07,.09])})};
+  for(const k in proto)instances(proto[k],ls[k],plzScene);
   // 재료 상자
   part(still,BOX,"#b07a4a",[30.5,.4,13.55],[.85,.8,.8]);part(still,BOX,"#d9a56a",[30.5,.84,13.55],[.95,.12,.9]);part(still,BOX,"#8a5a34",[30.5,.4,13.97],[.12,.8,.04]);
   part(still,CYL,"#ffd84a",[30.34,1.08,13.5],[.13,.36,.13]);part(still,BOX,"#cfe8ff",[30.72,1.04,13.62],[.22,.28,.22]);
   bake(still,plzScene);
-  // 배
-  const boat=group(25,-.38,32.6,plzScene);part(boat,BOX,"#a8743f",[0,.16,0],[1.9,.34,.8]);part(boat,BOX,"#d9a56a",[0,.35,0],[2,.08,.9]);part(boat,CYL,"#6a4424",[0,1,0],[.05,1.3,.05]);part(boat,BOX,"#fff4d2",[.34,1.25,0],[.62,.62,.05]);part(boat,BOX,"#e86a6a",[.34,1.5,0],[.63,.14,.06]);
+  // ----- 멀리 보이는 화산: 분화구의 주황빛과 연기 -----
+  const volc=group(24,-1,-24,plzScene);
+  {const cone=new THREE.Mesh(new THREE.CylinderGeometry(3.6,17,18,28,1),new THREE.MeshLambertMaterial({color:"#232a45",flatShading:true}));cone.position.y=8;volc.add(cone);
+    const cr=new THREE.Mesh(new THREE.CircleGeometry(3.4,28).rotateX(-Math.PI/2),crackMat);cr.position.y=17.05;volc.add(cr);
+    for(let i=0;i<6;i++){const a=i/6*6.2832+.3,s=new THREE.Mesh(new THREE.BoxGeometry(.4,.04,8),crackMat);const r=10.4;s.position.set(Math.cos(a)*r*.62,9.3,Math.sin(a)*r*.62);s.rotation.set(-.98,-a+Math.PI/2,0);s.lookAt(Math.cos(a)*r,0,Math.sin(a)*r);s.position.set(Math.cos(a)*(3.5+r*.3),11,Math.sin(a)*(3.5+r*.3));volc.add(s)}}
+  const smoke=[],smokeMat=new THREE.MeshBasicMaterial({color:"#6a7494",transparent:true,opacity:.38,depthWrite:false});
+  for(let i=0;i<9;i++){const m=new THREE.Mesh(SPH,smokeMat);volc.add(m);smoke.push({m,ph:i/9})}
   // 솥 골렘
   const golem=group(24,0,12.5,plzScene),pot=group(0,0,0,golem),{lid,arms,open,shut,eyeMat,body,needle,wheel}=makeGolem(pot,renderer);
   const fire=[...Array(9)].map((_,i)=>{const a=i/9*6.283,f=part(golem,CONE,M("#ff8a3a",{emissive:"#a83a10"}),[Math.cos(a)*1.62,.2,Math.sin(a)*1.2],[.2,.42,.2],false);return f});
   const steamMat=new THREE.MeshLambertMaterial({color:"#ffffff",transparent:true,opacity:.7,emissive:"#777777"});
   const steam=[...Array(10)].map(()=>part(golem,BALL,steamMat,[0,3,0],[.2,.2,.2],false));
+  const boat=group(25,-.38,32.6,plzScene);part(boat,BOX,"#a8743f",[0,.16,0],[1.9,.34,.8]);part(boat,BOX,"#d9a56a",[0,.35,0],[2,.08,.9]);part(boat,CYL,"#6a4424",[0,1,0],[.05,1.3,.05]);part(boat,BOX,"#fff4d2",[.34,1.25,0],[.62,.62,.05]);part(boat,BOX,"#e86a6a",[.34,1.5,0],[.63,.14,.06]);
   const doc=person3({top:"#3a5aa0",bottom:"#3a3a48",skin:"#f6d5b5",hair:"#d8d8e0",coat:1,hat:1});plzScene.add(doc.g);
-  return{golem,pot,lid,arms,open,shut,fire,steam,steamMat,eyeMat,body,needle,wheel,boat,flags:flagList,doc};
+  // 조명과 불씨
+  const pl1=new THREE.PointLight("#ff7a3a",2.2,19);pl1.position.set(24.5,1.8,16);plzScene.add(pl1);
+  const pl2=new THREE.PointLight("#46e6d6",1.5,15);pl2.position.set(24,3,6.5);plzScene.add(pl2);
+  const EMB=90,embPos=new Float32Array(EMB*3),embSeed=Array.from({length:EMB},()=>[rnd()*30+9,rnd(),rnd()*22+5,.12+rnd()*.25,rnd()*6.28]);
+  const embGeo=new THREE.BufferGeometry();embGeo.setAttribute("position",new THREE.BufferAttribute(embPos,3));
+  const embers=new THREE.Points(embGeo,new THREE.PointsMaterial({color:"#ffa050",size:.09,transparent:true,opacity:.9,depthWrite:false}));embers.frustumCulled=false;plzScene.add(embers);
+  return{golem,pot,lid,arms,open,shut,fire,steam,steamMat,eyeMat,body,needle,wheel,boat,flags:flagList,doc,crackMat,pl1,pl2,puffs,smoke,embers,embPos,embSeed,foam};
 }
 // 다른 참가자: 접속·퇴장에 맞춰 모형을 만들고 지운다. 이름표·이모티콘은 index.html 이 2D 캔버스에 그린다.
 const peers=new Map(),SHARED=new Set([BOX,BALL,SPH,CYL,CONE,PYR,ROCK]);
@@ -463,11 +535,16 @@ function drawPlaza(dt){
   // 압력계 바늘은 레이드 위험도를 따라 움직이고, 뒤의 바퀴는 위험할수록 빨리 돈다
   {const d=st==="p1"||st==="p2"||st==="p3"?RD.danger:0;g.needle.rotation.z=2.2-d*4.2+Math.sin(T3*11)*.04*(d+.3);g.wheel.rotation.z=T3*(.4+d*5)}
   g.fire.forEach((f,i)=>{f.visible=!won&&!lost;f.scale.y=(lobby?.62:.4)+Math.sin(T3*9+i*2)*.09});
-  g.steamMat.color.set(won?"#a8ffb8":lobby?"#ffe08a":"#ffffff");
+  g.steamMat.color.set(won?"#a8ffb8":lobby?"#ffe08a":"#aaf4ea");
   g.steam.forEach((s,i)=>{const p=(T3*(lobby?.9:.45)+i/10)%1,sz=.12+p*.34;s.visible=!lost;s.position.set(((i*37)%17-8)*.1+Math.sin(T3*2+i)*.14,3.75+p*2.3,((i*23)%11-5)*.1);s.scale.setScalar(sz*(1-p*p))});
   g.boat.position.y=-.38+Math.sin(T3*1.6)*.05;g.flags.forEach((f,i)=>f.rotation.y=Math.sin(T3*3+i)*.35);
+  // 화산섬 분위기: 틈의 주황빛 맥박, 불꽃 일렁임, 분출구 증기, 화산 연기, 날리는 불씨
+  g.crackMat.color.setRGB(1,.36+.16*Math.sin(T3*1.9),.1);g.pl1.intensity=2.1+Math.sin(T3*5)*.3+Math.sin(T3*11.3)*.2;g.pl2.intensity=1.4+Math.sin(T3*2.1)*.25;g.foam.opacity=.34+Math.sin(T3*1.3)*.1;
+  for(const p of g.puffs){const t=(T3*.32+p.ph)%1;p.m.position.set(p.x+Math.sin(T3*.8+p.ph*9)*.18*t,.3+t*2.8,p.z);p.m.scale.setScalar((.12+t*.46)*(1-t*t*.7))}
+  for(const s of g.smoke){const t=(T3*.06+s.ph)%1;s.m.position.set(Math.sin(t*5+s.ph*7)*1.4+t*5,17.5+t*11,Math.cos(t*4)*1.2);s.m.scale.setScalar(2.2+t*4.5)}
+  {const p=g.embPos;g.embSeed.forEach((q,i)=>{const t=(T3*q[3]+q[1])%1;p[i*3]=q[0]+Math.sin(T3*.7+q[4])*.8;p[i*3+1]=.2+t*6;p[i*3+2]=q[2]+Math.cos(T3*.6+q[4])*.6});g.embers.geometry.attributes.position.needsUpdate=true}
   battle.update(g,st,T3);
-  light(plzScene,plzHemi,plzSun);follow(dt,plzSun);
+  follow(dt,plzSun);
   renderer.render(plzScene,camera);
 }
 // ---------- 섬 껍데기(채굴섬 등): 타일 윤곽을 둥글게 따라 가는 땅 겹, 각진 절벽, 투명한 바다와 물거품 ----------
@@ -501,7 +578,7 @@ function islandShell(sc,W,H,tt,cfg){
     for(const h of holes){const o=shapes.filter(s=>inPoly(h[0],s.q)).sort((a,b)=>a.a-b.a)[0];if(o)o.sh.holes.push(new THREE.Path(h.map(([x,y])=>new THREE.Vector2(x,y))))}
     for(const s of shapes){const geo=new THREE.ExtrudeGeometry(s.sh,{depth,bevelEnabled:false});geo.rotateX(Math.PI/2);const m=part(sc,geo,color,[0,top,0],null,false);m.receiveShadow=true}};
   for(const[test,top,color,grow]of cfg.layers)layer((x,y)=>test(T_(x,y)),top,.2,color,grow);
-  const sea=new THREE.Mesh(new THREE.PlaneGeometry(260,260),new THREE.MeshLambertMaterial({color:"#3fb6e2",transparent:true,opacity:.72,depthWrite:false}));sea.position.set(W/2,-.62,H/2);sea.rotation.x=-Math.PI/2;sea.receiveShadow=true;sc.add(sea);
+  const sea=new THREE.Mesh(new THREE.PlaneGeometry(260,260),new THREE.MeshLambertMaterial({color:cfg.sea||"#3fb6e2",transparent:true,opacity:cfg.seaOp||.72,depthWrite:false}));sea.position.set(W/2,-.62,H/2);sea.rotation.x=-Math.PI/2;sea.receiveShadow=true;sc.add(sea);
   return foam;
 }
 // ---------- 채굴섬(4단계): 처음 들어갈 때 한 번 만든다. 충돌은 2D 의 MINE.solid 그대로이고 여기서는 모양만 세운다. ----------
