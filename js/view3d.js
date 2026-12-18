@@ -252,6 +252,10 @@ function nodeMesh(n,parent=scene3){const g=group(n.tx+.5,0,n.ty+.5,parent),full=
     for(const[x,y,z,w,h,c,t]of[[0,.45,0,.19,.52,"#6fd0ee",0],[-.27,.3,.1,.12,.32,"#9fe4f8",.34],[.26,.28,.06,.11,.29,"#9fe4f8",-.38]])part(full,gem,M(c,{emissive:"#14485a"}),[x,y,z],[w,h,w]).rotation.z=t;
     spark=part(g,new THREE.OctahedronGeometry(.09),M("#ffffff",{emissive:"#bbbbbb"}),[.2,1.05,.1],null,false);
     for(const[x,z,s]of[[-.16,.08,.14],[.15,-.04,.11],[.02,.2,.09]])part(used,ROCK,"#cdeef6",[x,.06,z],[s,s*.5,s])}
+  else if(n.kind==="rareice"){const gem=new THREE.OctahedronGeometry(1);
+    for(const[x,y,z,w,h,c,t]of[[0,.6,0,.22,.72,"#6f8cf0",0],[-.3,.36,.1,.14,.42,"#9fb4ff",.34],[.28,.32,.06,.13,.36,"#9fb4ff",-.38]])part(full,gem,M(c,{emissive:"#2a3a9a",emissiveIntensity:.7}),[x,y,z],[w,h,w]).rotation.z=t;
+    spark=part(g,new THREE.OctahedronGeometry(.1),M("#ffffff",{emissive:"#cfd8ff"}),[.2,1.3,.1],null,false);
+    for(const[x,z,s]of[[-.16,.08,.14],[.15,-.04,.11],[.02,.2,.09]])part(used,ROCK,"#c8d6f8",[x,.06,z],[s,s*.5,s])}
   else{const p=part(full,BOX,M("#fff4d2",{emissive:"#776"}),[0,.35,0],[.34,.42,.05]);p.rotation.y=.4;part(full,new THREE.OctahedronGeometry(.1),M("#fff08a",{emissive:"#aa8800"}),[.3,.75,0],null,false)}
   return{n,g,full,used,spark}}
 bake(statics);
