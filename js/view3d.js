@@ -821,7 +821,9 @@ function follow(dt,s){
   // 전투 시점: 더 위에서 내려다보고, 골렘 쪽으로 화면을 조금 당겨 날아오는 공격이 보이게 한다
   const gx=clamp((BT_GOLEM[0]-P.x)/16*.25,-2.5,2.5)*war,gz=clamp((BT_GOLEM[1]-P.y)/16*.45,-3.4,2.2)*war,back=12.4-.2*war,up=9.6+3.8*war;
   const sn=Math.sin(view.yaw),cs=Math.cos(view.yaw),target=v.set(P.x/16-sn*.6+gx,.7+lookY,P.y/16-cs*.6+gz);if(snap||look.distanceTo(target)>8){look.copy(target);snap=false}else look.lerp(target,Math.min(1,dt*7));
-  camera.position.set(look.x+sn*back*zoom,look.y+up*zoom,look.z+cs*back*zoom);camera.lookAt(look);
+  // 섬 진입 연출: 들어온 직후에는 멀리서 높이 내려다보며 한 바퀴 돌듯 천천히 다가온다(PLZ.introAt 은 index.html 의 enterPlaza 가 적는다)
+  const ia=scene==="plaza"&&PLZ.introAt&&!fight?(performance.now()-PLZ.introAt)/1000:9,ie=ia<3.6?Math.pow(1-ia/3.6,2.2):0,y2=view.yaw+ie*1.1,sn2=Math.sin(y2),cs2=Math.cos(y2),kk=1+ie*.85;
+  camera.position.set(look.x+sn2*back*zoom*kk,look.y+up*zoom*(1+ie*1.1),look.z+cs2*back*zoom*kk);camera.lookAt(look);
   if(fight&&BT.shake>0&&!REDUCE){const k=Math.min(1.3,BT.shake/.18)*.12;camera.position.x+=(Math.random()-.5)*k*2;camera.position.y+=(Math.random()-.5)*k*2}   // 피격·큰 공격에 짧게 흔들린다
   camera.updateMatrixWorld();
   s.position.set(look.x+9,18,look.z+7);s.target.position.copy(look);
