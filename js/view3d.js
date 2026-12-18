@@ -550,9 +550,13 @@ function drawPlaza(dt){
   const g=plaza,r=NET.raid,st=r?r.st:"",won=st==="won",lost=st==="lost",lobby=st==="lobby";
   if(hero.g.parent!==plzScene)plzScene.add(hero.g);
   syncPeers(dt);animate(g.doc,27*16+8,21*16+12,0,false,dt,T3+3);
-  const beat=lobby?5:won?1:2;
-  g.pot.scale.set(1,1+Math.sin(T3*beat)*.018,1);g.lid.position.y=2.12+(lobby?Math.max(0,Math.sin(T3*9))*.14:0);
-  g.arms.forEach((a,i)=>a.rotation.z=(i?1:-1)*(won?-.1:Math.sin(T3*beat)*.12+(lobby?.25:0)));
+  const beat=lobby?5:won?4:2;
+  if(won&&!g.wonAt)g.wonAt=T3;if(!won)g.wonAt=0;
+  const cheer=won&&!REDUCE&&T3-g.wonAt<14,hop=cheer?Math.abs(Math.sin(T3*4.5)):0;   // 클리어하면 솥이 통통 뛰고 몸을 흔들며 뚜껑이 들썩인다
+  g.pot.position.y=hop*.42;g.pot.rotation.y=cheer?Math.sin(T3*2.2)*.3:0;
+  g.pot.scale.set(1+(cheer?(1-hop)*.05:0),1+Math.sin(T3*beat)*.018-(cheer?(1-hop)*.05:0),1+(cheer?(1-hop)*.05:0));
+  g.lid.position.y=2.12+(lobby?Math.max(0,Math.sin(T3*9))*.14:0)+(cheer?Math.max(0,Math.sin(T3*9+1))*.2:0);
+  g.arms.forEach((a,i)=>a.rotation.z=(i?1:-1)*(won?.85+Math.sin(T3*7)*.25:Math.sin(T3*beat)*.12+(lobby?.25:0)));
   g.open.visible=!won&&!lost;g.shut.visible=won||lost;
   const act=st==="p1"||st==="p2"||st==="p3",d=act?RD.danger:0,fl=RD.flash>0&&!REDUCE?RD.flash/.9:0,fc=({p1:[.45,.85,1],p2:[1,.6,.25],p3:[.72,.55,1],won:[.6,1,.65],lost:[.4,.4,.45]})[RD.flashSt]||[1,1,1];
   g.eyeMat.color.set(lobby?"#ff8a3a":"#ffd84a");g.body.color.set(won?"#a8d8bc":lost?"#74747e":"#ffffff");
@@ -561,7 +565,7 @@ function drawPlaza(dt){
   {const d=st==="p1"||st==="p2"||st==="p3"?RD.danger:0;g.needle.rotation.z=2.2-d*4.2+Math.sin(T3*11)*.04*(d+.3);g.wheel.rotation.z=T3*(.4+d*5)}
   g.fire.forEach((f,i)=>{f.visible=!won&&!lost;f.scale.y=(lobby?.62:.4)+Math.sin(T3*9+i*2)*.09});
   g.steamMat.color.set(won?"#a8ffb8":lobby?"#ffe08a":"#aaf4ea");
-  g.steam.forEach((s,i)=>{const p=(T3*(lobby?.9:.45)+i/10)%1,sz=.12+p*.34;s.visible=!lost;s.position.set(((i*37)%17-8)*.1+Math.sin(T3*2+i)*.14,3.75+p*2.3,((i*23)%11-5)*.1);s.scale.setScalar(sz*(1-p*p))});
+  g.steam.forEach((s,i)=>{const p=(T3*(lobby||cheer?.9:.45)+i/10)%1,sz=(.12+p*.34)*(cheer?1.5:1);s.visible=!lost;s.position.set(((i*37)%17-8)*.1+Math.sin(T3*2+i)*.14,3.75+p*2.3,((i*23)%11-5)*.1);s.scale.setScalar(sz*(1-p*p))});
   g.boat.position.y=-.38+Math.sin(T3*1.6)*.05;g.flags.forEach((f,i)=>f.rotation.y=Math.sin(T3*3+i)*.35);
   // 화산섬 분위기: 틈의 주황빛 맥박, 불꽃 일렁임, 분출구 증기, 화산 연기, 날리는 불씨
   // 위험도 d 가 오르면 틈과 불빛이 붉고 세게 뛰고 증기가 많아진다. 단계가 바뀌는 순간(fl)에는 단계 색으로 번쩍이고 증기가 확 뿜는다.
