@@ -314,6 +314,9 @@ const ITEMS={
  pot:{n:"꽃 화분",e:"🪴",p:25,deco:1,d:"섬에 놓을 수 있는 꾸미기 아이템."},
  bench:{n:"나무 벤치",e:"🪑",p:20,deco:1,d:"섬에 놓을 수 있는 꾸미기 아이템."},
  saltlamp:{n:"소금 램프",e:"🏮",p:45,deco:1,d:"소금 결정으로 만든 따뜻한 램프. 꾸미기 아이템."},
+ steamlamp:{n:"구리 증기 등",e:"🕯️",p:0,deco:1,keep:1,d:"레이드를 2번 클리어한 기념. 구리 관에서 청록 증기가 오르는 등이에요. 섬에 놓아 장식할 수 있어요. 팔 수 없어요."},
+ gaugepost:{n:"구리 압력계 기둥",e:"🧭",p:0,deco:1,keep:1,d:"레이드를 4번 클리어한 기념. 바늘이 살짝 흔들리는 압력계 기둥이에요. 섬에 놓아 장식할 수 있어요. 팔 수 없어요."},
+ fireworkfountain:{n:"폭죽 분수",e:"🎆",p:0,deco:1,keep:1,d:"레이드를 7번 클리어한 기념. 반짝이가 솟는 작은 분수예요. 섬에 놓아 장식할 수 있어요. 팔 수 없어요."},
  golemstatue:{n:"진정한 골렘 조각상",e:"🏆",p:0,deco:1,keep:1,d:"폭주하던 솥 골렘을 진정시킨 기념품. 섬에 놓아 장식할 수 있어요. 팔 수 없는 물건이에요."},
  coldmed:{n:"감기약",e:"💊",p:20,cure:1,d:"꽃을 우려낸 물에 설탕을 녹인 따뜻한 약(게임 속 약이에요). 본섬에서 먹으면 감기가 나아요."},
  handwarmer:{n:"손난로",e:"♨️",p:25,warm:1,d:"철 가루와 소금을 넣은 주머니. 흔들면 철이 산소와 만나 산화하면서 열을 낸다. 얼음섬에서 쓰면 체온 +30, 60초 동안 체온이 내려가지 않는다."},
@@ -1902,6 +1905,7 @@ function render(){
     if(SPR.ok)drawDecorFlat(fr);
     for(const o of OUT.objs){const px=o.tx*16,py=o.ty*16;if(px+o.tw*16+24<cam.x||px-24>cam.x+VW||py+o.th*16+16<cam.y||py-(o.k==="bld"?16:40)>cam.y+VH)continue;dr.push([o.sy,()=>drawObj(o,fr)])}
     for(const p of S.placed)dr.push([(p.ty+1)*16,()=>drawPlaced(p)]);
+    for(const m of clearMarks())dr.push([(m.ty+1)*16,()=>drawMark(m)]);
     dr.push([D.y,()=>person(D.x,D.y,D.dir,D.fr,D.moving,PAL_D,ANIM.d)]);
   }else if(scene==="plaza"){
     plazaRender(fr,dr);
@@ -2001,6 +2005,9 @@ function drawPlaced(p){
   const x=p.tx*16,y=p.ty*16;
   if(p.id==="pot"){R(x+4,y+9,8,6,"#c0603a");R(x+3,y+9,10,2,"#d9784c");disc(x+8,y+5,4,"#4fb868");R(x+6,y+2,2,2,"#ff7aa8");R(x+9,y+4,2,2,"#ffd84a")}
   else if(p.id==="bench"){R(x+1,y+13,14,2,"rgba(0,0,0,.15)");R(x+1,y+6,14,4,"#c08850");R(x+1,y+10,14,2,"#a8743f");R(x+2,y+12,2,3,"#6a4424");R(x+12,y+12,2,3,"#6a4424");R(x+1,y+2,14,3,"#d9a56a")}
+  else if(p.id==="steamlamp"){R(x+3,y+14,10,2,"rgba(0,0,0,.18)");R(x+5,y+11,6,4,"#b87333");R(x+7,y+3,2,9,"#d89050");R(x+5,y+1,6,3,"#46e6d6");const q=Math.floor(time*2)%3;R(x+6+q,y-3-q*2,3,2,"rgba(190,255,245,.8)")}
+  else if(p.id==="gaugepost"){R(x+3,y+14,10,2,"rgba(0,0,0,.18)");R(x+7,y+8,2,7,"#b87333");disc(x+8,y+5,6,"#d89050");disc(x+8,y+5,4.5,"#f4f1e4");const a=-.9+Math.sin(time*2.4)*.35;R(x+8,y+5,1,1,"#c33");R(Math.round(x+8+Math.cos(a)*3),Math.round(y+5+Math.sin(a)*3),1,1,"#c33")}
+  else if(p.id==="fireworkfountain"){R(x+1,y+13,14,2,"rgba(0,0,0,.18)");R(x+2,y+10,12,5,"#8a8e96");R(x+3,y+9,10,2,"#aab0b8");R(x+7,y+5,2,5,"#46e6d6");const cs=["#ffd84a","#ff7a7a","#7ad8ff","#9dffa0"];for(let i=0;i<4;i++){const t=(time*1.3+i/4)%1;R(Math.round(x+8+Math.sin(i*2.2+time)*5*t),Math.round(y+5-t*8+t*t*7),2,2,cs[i])}}
   else if(p.id==="golemstatue"){R(x+2,y+13,12,2,"rgba(0,0,0,.18)");R(x+3,y+11,10,3,"#8a8e96");R(x+3,y+4,10,7,"#e8b838");R(x+2,y+3,12,2,"#ffd860");R(x+5,y+6,2,2,"#4a3326");R(x+9,y+6,2,2,"#4a3326");R(x+6,y+9,4,1,"#4a3326");R(x+1,y+6,2,3,"#c89828");R(x+13,y+6,2,3,"#c89828");if(Math.floor(time*2)%3===0){R(x+12,y,1,3,"#fff");R(x+11,y+1,3,1,"#fff")}}
   else{R(x+4,y+11,8,4,"#c08850");R(x+4,y+4,8,8,"#ffb86a");R(x+5,y+5,6,6,"#ffd89a");if(Math.floor(time*3)%2)R(x+7,y+7,2,2,"#fff4d0")}
 }
@@ -3331,6 +3338,34 @@ function raidRecordHtml(){
   const best=S.flags.raidBest||{},keys=Object.keys(best).sort((a,b)=>(+a.slice(1))-(+b.slice(1))),k=raidTodayCount();
   return`📊 <b>내 기록</b>: 지금까지 ${S.flags.raidWins|0}번 클리어${keys.length?`<br>🏆 최단 기록 — `+keys.map(x=>`${x.slice(1)}명 ${fmtSecs(best[x])}`).join(" · "):""}<br>🪙 오늘 ${k}번 클리어 → 다음 보상 <b>${Math.round(raidMult(k)*100)}%</b>${(S.flags.raidWins|0)===0?` · 첫 클리어 보너스 +${RAID_FIRST_BONUS}`:""}`;
 }
+// ----- 클리어 뒤 섬의 변화·기념 꾸미기 -----
+const RAID_GIFTS={2:"steamlamp",4:"gaugepost",7:"fireworkfountain"};   // 레이드 누적 클리어 횟수 → 기념 꾸미기
+function nextRaidGift(){const w=S.flags.raidWins|0,at=Object.keys(RAID_GIFTS).map(Number).sort((a,b)=>a-b).find(n=>n>w);return at?{at,id:RAID_GIFTS[at]}:null}
+// 레이드를 한 번이라도 이긴 섬은 광장 입구 근처에 승리 등불이 켜진다(1번: 2개, 3번: 4개, 6번: 6개). 걷는 데는 방해되지 않는 장식이다.
+let _cmSpots=null;
+function clearMarks(){
+  const w=S.flags.raidWins|0;if(w<1||!OUT.tiles.length)return[];
+  if(!_cmSpots){
+    const cx=54,cy=24,c=[];
+    for(let dy=-6;dy<=6;dy++)for(let dx=-7;dx<=7;dx++){
+      const tx=cx+dx,ty=cy+dy,d=Math.hypot(dx,dy*1.2),t=tileAt(tx,ty);
+      if(d<2.6||d>5.6||![T.GRASS,T.SAND,T.PATH,T.SNOW,T.PLAZA,T.DECK].includes(t))continue;
+      if(OUT.solid[ti(tx,ty)]||OUT.occ[ti(tx,ty)]||OUT.onDock(tx,ty)||OUT.doors.some(q=>Math.abs(q.tx-tx)<=1&&(q.ty===ty||q.ty+1===ty)))continue;
+      c.push({tx,ty,a:Math.atan2(dy,dx)});
+    }
+    c.sort((p,q)=>p.a-q.a);const out=[];
+    for(const p of c)if(out.every(o=>Math.hypot(o.tx-p.tx,o.ty-p.ty)>=3.2))out.push(p);
+    // 둘레에 고르게 퍼지도록 하나 걸러 고른 순서로 쓴다
+    _cmSpots=out.length>6?[0,3,1,4,2,5].map(i=>out[Math.floor(i*out.length/6)]).filter(Boolean):out;
+  }
+  return _cmSpots.slice(0,w>=6?6:w>=3?4:2);
+}
+function drawMark(m){
+  const x=m.tx*16,y=m.ty*16,f=Math.floor(time*3+m.tx)%2;
+  R(x+3,y+14,10,2,"rgba(0,0,0,.18)");R(x+7,y+4,2,11,"#3a3f52");R(x+6,y+4,4,1,"#b87333");
+  R(x+5,y+0,6,5,"#ffb860");R(x+6,y+1,4,3,f?"#fff0c0":"#ffd890");R(x+4,y-1,8,1,"#b87333");
+  R(x+9,y+5,5,2,"#46e6d6");R(x+12,y+7,2,1,"#46e6d6");
+}
 const RAID_BANNER={p1:"🍲 1단계 — 증기 방어막! 용질로 증기 압력을 낮춰요",p2:"🌡️ 2단계 — 열원이 뜨거워져요! 압력 밸브와 냉각 펌프를 함께 써요",p3:"⚗️ 3단계 — 가스가 차올라요! 제안을 맞추고 함께 넣어요",won:"✨ 솥의 정령이 진정됐어요!",lost:"💥 솥이 불안정해졌어요…"};
 function raidLabel(){
   const r=NET.raid;
@@ -3517,8 +3552,9 @@ function raidOnState(r){
         const N=r.N,base=60+20*N,first=(S.flags.raidWins|0)===0?RAID_FIRST_BONUS:0,k=raidTodayCount(),mult=raidMult(k),cK=BT.rseq===r.seq?BT.kills:0,cH=BT.rseq===r.seq?Math.round(BT.bossHits):0,combat=Math.round(Math.min(BT_BONUS_CAP,Math.floor((cK+cH)/BT_BONUS_PER))*mult),gain=Math.round(base*mult)+first+combat;   // 전투 보너스: (몬스터 처치 + 정령 타격) 4번당 1코인(최대 20), 반복 보상과 같이 줄어든다
         const secs=r.start?Math.max(1,Math.round((r.t0-r.start)/1000)):0,key="n"+N,best=S.flags.raidBest||{},prev=best[key]||0,newBest=secs>0&&(!prev||secs<prev);
         S.coins+=gain;S.flags.raidWins=(S.flags.raidWins|0)+1;S.flags.raidDay=raidDayKey();S.flags.raidToday=k+1;
+        const gift=RAID_GIFTS[S.flags.raidWins];if(gift)give(gift,1);   // 정해진 클리어 횟수마다 기념 꾸미기를 하나 준다(레이드마다 한 번만 지급되는 이 블록 안이라 중복되지 않는다)
         if(newBest)S.flags.raidBest=Object.assign({},best,{[key]:secs});
-        RD.reward={seq:r.seq,gain,base,first,combat,cK,cH,mult,k:k+1,secs,newBest,prev};
+        RD.reward={seq:r.seq,gain,base,first,combat,cK,cH,mult,k:k+1,secs,newBest,prev,gift};
         toast(`🎉 레이드 클리어! 🪙 ${gain} 코인${first?` (첫 클리어 +${first})`:""}${mult<1?` · 오늘 ${k+1}번째라 ${Math.round(mult*100)}%`:""}${secs?`\n⏱ ${fmtSecs(secs)}${newBest?" 🏆 새 기록!":""}`:""}`,6000);
         save();
       }
@@ -3589,6 +3625,8 @@ function raidBuild(b){
         ?`<br>🪙 보상 <b>${w.gain}</b> 코인 = 기본 ${w.base} × ${Math.round(w.mult*100)}%${w.first?` + 첫 클리어 ${w.first}`:""}${w.combat?` + 전투 ${w.combat}(처치 ${w.cK}·정령 타격 ${w.cH})`:""} (오늘 ${w.k}번째)${w.secs?`<br>⏱ 이번 기록 ${fmtSecs(w.secs)}${w.newBest?` 🏆 <b>새 기록!</b>${w.prev?` (이전 ${fmtSecs(w.prev)})`:""}`:w.prev?` · 최단 ${fmtSecs(w.prev)}`:""}`:""}`
         :`<br>보상은 참가자에게만 지급돼요(기본 🪙 ${60+20*((r.N|0)||1)}, 같은 날 반복하면 줄어요).`)));
       if(w)b.append(el("div","note",raidRecordHtml()));
+      if(w&&w.gift)b.append(el("div","note",`🎁 기념 꾸미기 보상: ${ITEMS[w.gift].e} <b>${ITEMS[w.gift].n}</b><br>보관함(I)에서 골라 섬의 빈 땅에 놓을 수 있어요.`));
+      {const nx=nextRaidGift();if(nx)b.append(el("div","note",`🎁 다음 기념 보상: <b>${nx.at}번째</b> 클리어(${ITEMS[nx.id].e} ${ITEMS[nx.id].n})`))}
       if(w&&!S.flags.cleared)b.append(el("div","note","🎬 내 섬으로 돌아가면 엔딩이 시작돼요!"));
     }
     else b.append(el("div","note","원인을 되짚어 보고 다시 도전해 봐요. 몇 초 뒤 솥이 식으면 새 레이드를 모집할 수 있어요."));
