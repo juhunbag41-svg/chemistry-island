@@ -511,10 +511,10 @@ function buildPlaza3(){
   part(still,CYL,"#ffd84a",[30.34,1.08,13.5],[.13,.36,.13]);part(still,BOX,"#cfe8ff",[30.72,1.04,13.62],[.22,.28,.22]);
   bake(still,plzScene);
   // ----- 멀리 보이는 화산: 분화구의 주황빛과 연기 -----
-  const volc=group(24,-1,-24,plzScene);
-  {const cone=new THREE.Mesh(new THREE.CylinderGeometry(3.6,17,18,28,1),new THREE.MeshLambertMaterial({color:"#232a45",flatShading:true}));cone.position.y=8;volc.add(cone);
-    const cr=new THREE.Mesh(new THREE.CircleGeometry(3.4,28).rotateX(-Math.PI/2),crackMat);cr.position.y=17.05;volc.add(cr);
-    for(let i=0;i<6;i++){const a=i/6*6.2832+.3,s=new THREE.Mesh(new THREE.BoxGeometry(.4,.04,8),crackMat);const r=10.4;s.position.set(Math.cos(a)*r*.62,9.3,Math.sin(a)*r*.62);s.rotation.set(-.98,-a+Math.PI/2,0);s.lookAt(Math.cos(a)*r,0,Math.sin(a)*r);s.position.set(Math.cos(a)*(3.5+r*.3),11,Math.sin(a)*(3.5+r*.3));volc.add(s)}}
+  const volc=group(24,-1,-10,plzScene);
+  {const cone=new THREE.Mesh(new THREE.CylinderGeometry(2.6,10.5,14,28,1),new THREE.MeshLambertMaterial({color:"#232a45",flatShading:true}));cone.position.y=6;volc.add(cone);
+    const cr=new THREE.Mesh(new THREE.CircleGeometry(2.4,28).rotateX(-Math.PI/2),crackMat);cr.position.y=13.05;volc.add(cr);
+    for(let i=0;i<6;i++){const a=i/6*6.2832+.3,s=new THREE.Mesh(new THREE.BoxGeometry(.4,.04,8),crackMat);const r=7;s.scale.set(1,1,.9);s.position.set(Math.cos(a)*(2.6+r*.34),8.2,Math.sin(a)*(2.6+r*.34));s.lookAt(Math.cos(a)*10.5,-1,Math.sin(a)*10.5);volc.add(s)}}
   const smoke=[],smokeMat=new THREE.MeshBasicMaterial({color:"#6a7494",transparent:true,opacity:.38,depthWrite:false});
   for(let i=0;i<9;i++){const m=new THREE.Mesh(SPH,smokeMat);volc.add(m);smoke.push({m,ph:i/9})}
   // 솥 골렘
@@ -563,7 +563,7 @@ function drawPlaza(dt){
   // 화산섬 분위기: 틈의 주황빛 맥박, 불꽃 일렁임, 분출구 증기, 화산 연기, 날리는 불씨
   g.crackMat.color.setRGB(1,.36+.16*Math.sin(T3*1.9),.1);g.pl1.intensity=2.1+Math.sin(T3*5)*.3+Math.sin(T3*11.3)*.2;g.pl2.intensity=1.4+Math.sin(T3*2.1)*.25;g.foam.opacity=.34+Math.sin(T3*1.3)*.1;
   for(const p of g.puffs){const t=(T3*.32+p.ph)%1;p.m.position.set(p.x+Math.sin(T3*.8+p.ph*9)*.18*t,p.y0+t*2.8,p.z);p.m.scale.setScalar((.12+t*.46)*(1-t*t*.7))}
-  for(const s of g.smoke){const t=(T3*.06+s.ph)%1;s.m.position.set(Math.sin(t*5+s.ph*7)*1.4+t*5,17.5+t*11,Math.cos(t*4)*1.2);s.m.scale.setScalar(2.2+t*4.5)}
+  for(const s of g.smoke){const t=(T3*.06+s.ph)%1;s.m.position.set(Math.sin(t*5+s.ph*7)*1.2+t*4,13.6+t*9,Math.cos(t*4)*1);s.m.scale.setScalar(1.5+t*3.4)}
   {const p=g.embPos;g.embSeed.forEach((q,i)=>{const t=(T3*q[3]+q[1])%1;p[i*3]=q[0]+Math.sin(T3*.7+q[4])*.8;p[i*3+1]=.2+t*6;p[i*3+2]=q[2]+Math.cos(T3*.6+q[4])*.6});g.embers.geometry.attributes.position.needsUpdate=true}
   battle.update(g,st,T3);
   follow(dt,plzSun);
