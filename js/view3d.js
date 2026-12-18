@@ -83,6 +83,31 @@ const foam3=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opac
   for(const pts of loops){const q=round(pts),few=q.filter((_,i)=>i%4===0),ring=(d,y,j,color)=>{const o=offset(few,d);return{color,pts:o.map(([x,z])=>[x+(fr()-.5)*j,z+(fr()-.5)*j]),y:o.map(()=>y+(fr()-.5)*j*.5)}};
     wall([ring(.1,-.1,0,"#78c844"),ring(.08,-.3,.05,"#b98c55"),ring(.02,-.85,.3,"#a8743f"),ring(-.4,-1.8,.5,"#8a5a36"),ring(-1,-3.2,.6,"#6a4a3a"),ring(-1.8,-4.8,.7,"#4e4048")]);
     const fr2=(d,c)=>{const o=offset(few,d);return{color:c,pts:o,y:o.map(()=>-.6)}};wall([fr2(.42,"#ffffff"),fr2(1,"#a8e6f4")],foam3)}}
+// 타일 모서리를 가리는 둥근 땅 겹: 모래(바탕) → 잔디 → 흙길 순으로 부드러운 윤곽을 한 겹씩 덮는다
+{const inb2=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH,tt=(x,y)=>inb2(x,y)?OUT.tiles[ti(x,y)]:T.WATER;
+  const trace=inside=>{const next=new Map(),key=(x,y)=>x+","+y,edge=(ax,ay,bx,by)=>{const k=key(ax,ay);if(!next.has(k))next.set(k,[]);next.get(k).push([bx,by])};
+    for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){if(!inside(x,y))continue;
+      if(!inside(x,y-1))edge(x,y,x+1,y);if(!inside(x+1,y))edge(x+1,y,x+1,y+1);if(!inside(x,y+1))edge(x+1,y+1,x,y+1);if(!inside(x-1,y))edge(x,y+1,x,y)}
+    const loops=[];while(next.size){const first=next.keys().next().value,pts=[];let p=first.split(",").map(Number);for(;;){const k=key(...p),a=next.get(k);if(!a)break;pts.push(p);p=a.pop();if(!a.length)next.delete(k)}if(pts.length>3)loops.push(pts)}return loops};
+  const round=pts=>{let q=pts.map((p,i)=>{const n=pts[(i+1)%pts.length];return[(p[0]+n[0])/2,(p[1]+n[1])/2]});
+    for(let r=0;r<2;r++){const o=[];q.forEach((p,i)=>{const n=q[(i+1)%q.length];o.push([p[0]*.75+n[0]*.25,p[1]*.75+n[1]*.25],[p[0]*.25+n[0]*.75,p[1]*.25+n[1]*.75])});q=o}return q};
+  const offset=(q,d)=>q.map((p,i)=>{const a=q[(i+q.length-1)%q.length],b=q[(i+1)%q.length],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[p[0]+dy/l*d,p[1]-dx/l*d]});
+  const area=q=>{let a=0;q.forEach((p,i)=>{const n=q[(i+1)%q.length];a+=p[0]*n[1]-n[0]*p[1]});return a/2};
+  const inPoly=(pt,q)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const a=q[i],b=q[j];if((a[1]>pt[1])!==(b[1]>pt[1])&&pt[0]<(b[0]-a[0])*(pt[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+  // 바깥 윤곽은 모양으로, 안쪽 윤곽(호수·광장 등)은 구멍으로 만든다
+  const layer=(inside,top,depth,color,grow)=>{const L=trace(inside).map(pts=>offset(round(pts),grow)),outers=[],holes=[];
+    for(const q of L)(area(q)>0?outers:holes).push(q);
+    const shapes=outers.map(q=>({q,a:area(q),sh:new THREE.Shape(q.map(([x,y])=>new THREE.Vector2(x,y)))}));
+    for(const h of holes){const o=shapes.filter(s=>inPoly(h[0],s.q)).sort((a,b)=>a.a-b.a)[0];if(o)o.sh.holes.push(new THREE.Path(h.map(([x,y])=>new THREE.Vector2(x,y))))}
+    for(const s of shapes){const geo=new THREE.ExtrudeGeometry(s.sh,{depth,bevelEnabled:false});geo.rotateX(Math.PI/2);const m=part(scene3,geo,color,[0,top,0],null,false);m.receiveShadow=true}};
+  layer((x,y)=>[T.SAND,T.GRASS,T.PATH].includes(tt(x,y)),.012,.2,"#efd39c",.1);
+  layer((x,y)=>tt(x,y)===T.GRASS,.022,.2,"#8fd353",.1);
+  layer((x,y)=>tt(x,y)===T.PATH,.032,.2,"#d9b57e",.06);
+  layer((x,y)=>tt(x,y)===T.DECK,.042,.2,"#c8915a",.05);layer((x,y)=>tt(x,y)===T.PLAZA,.042,.2,"#d8cbb2",.05);layer((x,y)=>tt(x,y)===T.SNOW,.042,.2,"#f2f8ff",.05);
+  // 잔디 위 은은한 색 얼룩
+  const dm=(c,a)=>M(c,{transparent:true,opacity:a,depthWrite:false}),disc=new THREE.CircleGeometry(1,14).rotateX(-Math.PI/2),spots=[[],[]];
+  for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++)if(tt(x,y)===T.GRASS&&rnd()<.07)spots[rnd()<.5?0:1].push([x+rnd(),y+rnd(),.6+rnd()*.9,0,.04]);
+  [["#78c444",.5],["#a6e468",.42]].forEach(([c,a],i)=>{const g=new THREE.Group();part(g,disc,dm(c,a),[0,0,0],null,false);instances(g,spots[i])})}
 const sea=new THREE.Mesh(new THREE.PlaneGeometry(260,260),new THREE.MeshLambertMaterial({color:"#3fb6e2",transparent:true,opacity:.72,depthWrite:false}));sea.position.set(MW/2,-.62,MH/2);sea.rotation.x=-Math.PI/2;sea.receiveShadow=true;scene3.add(sea);
 // 풀밭을 나는 나비
 // 굴뚝 연기, 날리는 꽃잎, 바다 위 갈매기와 물결 반짝임
