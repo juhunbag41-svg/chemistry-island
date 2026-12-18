@@ -550,9 +550,9 @@ function drawPlaza(dt){
   const g=plaza,r=NET.raid,st=r?r.st:"",won=st==="won",lost=st==="lost",lobby=st==="lobby";
   if(hero.g.parent!==plzScene)plzScene.add(hero.g);
   syncPeers(dt);animate(g.doc,27*16+8,21*16+12,0,false,dt,T3+3);
-  const beat=lobby?5:won?1:2;
+  const beat=lobby?5:won?4:2;
   g.pot.scale.set(1,1+Math.sin(T3*beat)*.018,1);g.lid.position.y=2.12+(lobby?Math.max(0,Math.sin(T3*9))*.14:0);
-  g.arms.forEach((a,i)=>a.rotation.z=(i?1:-1)*(won?-.1:Math.sin(T3*beat)*.12+(lobby?.25:0)));
+  g.arms.forEach((a,i)=>a.rotation.z=(i?1:-1)*(won?.85+Math.sin(T3*7)*.25:Math.sin(T3*beat)*.12+(lobby?.25:0)));
   g.open.visible=!won&&!lost;g.shut.visible=won||lost;
   const act=st==="p1"||st==="p2"||st==="p3",d=act?RD.danger:0,fl=RD.flash>0&&!REDUCE?RD.flash/.9:0,fc=({p1:[.45,.85,1],p2:[1,.6,.25],p3:[.72,.55,1],won:[.6,1,.65],lost:[.4,.4,.45]})[RD.flashSt]||[1,1,1];
   g.eyeMat.color.set(lobby?"#ff8a3a":"#ffd84a");g.body.color.set(won?"#a8d8bc":lost?"#74747e":"#ffffff");
