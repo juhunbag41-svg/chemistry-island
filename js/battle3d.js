@@ -123,8 +123,37 @@ export function makeBattle3(plzScene,{M,part,eyes,BOX,SPH,BALL,CONE,CYL}){
   const iceM=new THREE.MeshLambertMaterial({color:"#c4ecff",emissive:"#3f7ea8",transparent:true,opacity:.86});
   for(let i=0;i<16;i++){const a=i/16*6.283,h=.5+(i*7%5)*.17,x=part(crystals,CONE,iceM,[Math.cos(a)*2.35,h/2,Math.sin(a)*1.8],[.22,h,.22],false);x.rotation.z=-Math.cos(a)*.35;x.rotation.x=Math.sin(a)*.35}
 
+  // ----- 클리어 폭죽: 솥의 정령이 진정되면 한동안 섬 하늘에 색색 폭죽이 터진다(연출만, 판정과 무관) -----
+  const FW_N=14,FW_P=34,FW_COLS=[[1,.85,.3],[1,.45,.45],[.45,.85,1],[.6,1,.62],[.78,.62,1],[1,.7,.38]];
+  const fwSprite=(()=>{const c=document.createElement("canvas");c.width=c.height=64;const x=c.getContext("2d"),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,"rgba(255,255,255,1)");g.addColorStop(.35,"rgba(255,255,255,.75)");g.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+  const fwPos=new Float32Array(FW_N*FW_P*3),fwCol=new Float32Array(FW_N*FW_P*3),fwGeo=new THREE.BufferGeometry();
+  fwGeo.setAttribute("position",new THREE.BufferAttribute(fwPos,3));fwGeo.setAttribute("color",new THREE.BufferAttribute(fwCol,3));
+  const fwPts=new THREE.Points(fwGeo,new THREE.PointsMaterial({size:.5,map:fwSprite,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+  fwPts.frustumCulled=false;fwPts.visible=false;plzScene.add(fwPts);
+  const fw={b:new Array(FW_N).fill(null),wonT:0,next:0,last:performance.now(),n:0};
+  function fwUpdate(won){
+    const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-fw.last)/1000));fw.last=now;
+    if(won){fw.wonT+=dt;if(fw.wonT<(REDUCE?6:13)){fw.next-=dt;if(fw.next<=0){
+      fw.next=REDUCE?1.2:.4+Math.random()*.4;
+      const v=new Float32Array(FW_P*3),R=2.6+Math.random()*1.4;
+      for(let i=0;i<FW_P;i++){const u=Math.random()*2-1,a=Math.random()*6.283,s=Math.sqrt(1-u*u),k=.75+Math.random()*.25;v[i*3]=Math.cos(a)*s*R*k;v[i*3+1]=u*R*k;v[i*3+2]=Math.sin(a)*s*R*k}
+      fw.b[fw.n++%FW_N]={x:24+(Math.random()-.5)*15,y:2.6+Math.random()*2.2,z:15.5+Math.random()*4.5,age:0,c:FW_COLS[Math.random()*FW_COLS.length|0],v};
+    }}}else{fw.wonT=0;fw.next=.3}
+    let alive=false;
+    for(let j=0;j<FW_N;j++){const b=fw.b[j];
+      if(b&&(b.age+=dt)>1.9){fw.b[j]=null}
+      const live=fw.b[j];
+      for(let i=0;i<FW_P;i++){const o=(j*FW_P+i)*3;
+        if(!live){fwCol[o]=fwCol[o+1]=fwCol[o+2]=0;continue}
+        alive=true;const e=(1-Math.exp(-2.6*live.age))/2.6,f=Math.pow(Math.max(0,1-live.age/1.9),1.3);
+        fwPos[o]=live.x+live.v[i*3]*e;fwPos[o+1]=live.y+live.v[i*3+1]*e-1.7*live.age*live.age;fwPos[o+2]=live.z+live.v[i*3+2]*e;
+        fwCol[o]=live.c[0]*f;fwCol[o+1]=live.c[1]*f;fwCol[o+2]=live.c[2]*f}}
+    fwPts.visible=alive;if(alive){fwGeo.attributes.position.needsUpdate=true;fwGeo.attributes.color.needsUpdate=true}
+  }
+
   // g: 광장의 골렘 모형. view3d 의 기본 동작 위에 전투·위험도 연출을 덧씌운다.
   function update(g,st,t){
+    fwUpdate(st==="won");
     const on=BT.on,act=st==="p1"||st==="p2"||st==="p3",d=act?RD.danger:0,frozen=act&&NET.ok&&iceLeft()>0,rs=frozen?0:REDUCE?.3:1;
     crystals.visible=frozen;
     if(frozen){for(const s of g.steam)s.visible=false;for(const f of g.fire)f.visible=false}
