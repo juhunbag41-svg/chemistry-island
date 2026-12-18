@@ -2296,7 +2296,7 @@ function buildPlazaOnce(){
     ask("","내 섬으로 돌아갈까요?",["돌아간다","더 머문다"]).then(c=>{if(c===0)exitPlaza()})});
   // 돌턴 박사(입소식·안내)
   PLZ.dA=mkAnim(3);
-  add({k:"plz",sub:"dalton",tx:27,ty:21,tw:1,th:1,sy:22*16},27*16,21*16-8,16,24,()=>S.flags.met?"돌턴 박사와 이야기하기":"👋 돌턴 박사에게 인사하기",()=>talkDaltonPlaza());
+  add({k:"plz",sub:"dalton",tx:27,ty:21,tw:1,th:1,sy:22*16},27*16,21*16-8,16,24,()=>S.flags.team||!S.flags.intro?"돌턴 박사와 이야기하기":"👋 돌턴 박사에게 인사하기",()=>talkDaltonPlaza());
   for(let x=13;x<=36;x+=2)PLZ.objs.push({k:"flag",tx:x,ty:9,tw:1,th:1,sy:9*16-200,c:x});
   // 설비 자리: 탑·증류탑은 막히고, 부두에서 가운데로 가는 길(x 19~30, y 23 아래)과 설비 둘레에는 나무·바위를 두지 않는다
   for(const[x,z]of PLZ_FAC.towers)solid(Math.floor(x-.6),Math.floor(z-.6),2,2);
@@ -3112,6 +3112,7 @@ function askNick(cb){
   },480);
 }
 function askEnterPlaza(){
+  if(!S.unlock.bridge&&!S.flags.team&&!(S.flags.raidWins|0)){msg("광장으로 가는 포털이다. 아직 불이 들어오지 않는다.\n돌턴의 세 번째 퀘스트로 동쪽 다리를 고치면 열린다.");return}
   ask("","🌐 광장에 입장할까요?\n광장에서는 다른 플레이어에게 내 이름과 위치가 보여요. (채팅은 없어요)",["입장한다","그만둔다"]).then(c=>{if(c===0)enterPlaza()});
 }
 function enterPlaza(){
@@ -3120,6 +3121,7 @@ function enterPlaza(){
     lastOut=[54*16,24*16+4];buildPlazaOnce();PLZ.introAt=performance.now();
     scene="plaza";CUR=null;P.x=PLZ.spawn[0];P.y=PLZ.spawn[1];P.dir=3;camSnap();
     $("hint").textContent=HINT_PLAZA+(BT.enabled?" · B 연습 전투 · Space 구르기":"")+" · 레이드: R 장치 · F 회복 · G 얼음 폭탄";netConnect();
+    if(S.flags.intro&&!S.flags.team)toast("🌐 레이드 섬(광장)에 도착했어요!\n돌턴 박사에게 입소 인사를 해 보세요. (E)",5000);
   });
 }
 // 광장을 벗어나면 전투를 끝낸다. btUpdate 는 광장에서만 돌아서, 그냥 두면 섬에서도 전투 상태가 남아 달리기·걷기가 막힌다.
@@ -3828,7 +3830,8 @@ function raidBuild(b){
 addEventListener("pagehide",()=>{if(NET.be&&NET.be.close)NET.be.close()});
 
 // ================= 오프닝 컷신 + 시작 튜토리얼 =================
-// 새 게임: 이름·셔츠 → 컷신(scene="cut") → 광장 도착(돌턴 입소식·끓는점 퀴즈·재료 키트) → 배로 내 섬(q1).
+// 새 게임: 이름·셔츠 → 컷신(scene="cut") → 내 섬(본섬)에서 시작(돌턴 q1). 레이드 섬(광장)은 동쪽 다리를 고친 뒤 포털로 열린다.
+// 광장 첫 방문 때 돌턴 입소식·끓는점 퀴즈·팀 배정이 나오고, 재료 키트는 광장 재료 상자에서 받는다.
 // 기존 세이브(이어하기)는 컷신·입소식을 건너뛴다. 새 플래그는 intro·team·tutKit·tutDone 뿐이다.
 const START_POS=[20*16+8,19*16+8];   // 새 게임의 내 섬 시작 위치(서쪽 연구 공간 근처). 튜토리얼 중 저장돼도 여기서 이어진다.
 const CUT={on:false,skip:false,t:0,g:0,shot:0,crew:[],real:false,labels:[]};
@@ -3904,14 +3907,13 @@ function beginIntro(){
 function finishIntro(){
   setCap("");
   fadeTo(()=>{
-    scene="plaza";CUR=null;P.x=PLZ.spawn[0];P.y=PLZ.spawn[1];P.dir=3;camSnap();
     document.documentElement.classList.remove("cutscene");dispatchEvent(new Event("resize"));CUT.on=false;
     for(const k in keys)keys[k]=false;
-    $("hint").textContent=HINT_PLAZA;
-    if(!NET.ok&&!NET.connecting)netConnect();
-    const note=NET.pending?NET.pending+"\n":"";NET.pending=null;
-    toast(note+"🌐 광장에 도착했어요! 숫자 1~8로 인사하고, 돌턴 박사에게 말을 걸어 보세요. (E)",5000);
-    updateHud();
+    netLeave();NET.pending=null;   // 컷신 동안만 광장에 연결해 접속자를 보여 준다. 본섬에서는 연결을 끊는다.
+    S.flags.tutDone=1;lastOut=START_POS.slice();scene="out";CUR=null;P.x=START_POS[0];P.y=START_POS[1];P.dir=0;camSnap();
+    $("hint").textContent=HINT_OUT;updatePlazaHud();
+    toast("🏝️ 내 연구 섬에 도착했어요!\n서쪽 연구 공간의 돌턴 박사에게 말을 걸어 보세요. (E)",5000);
+    updateHud();save();
   });
 }
 // ---- 컷신 그리기: 외부 파일 없이 캔버스 도형만 쓴다. 좌표는 내부 해상도(320×200) 기준
@@ -4046,7 +4048,7 @@ function tutStep(){
   return"⛵ <b>남쪽 부두의 배를 타고 내 연구 섬으로 가자</b>";
 }
 async function talkDaltonPlaza(){
-  if(!S.flags.met){
+  if(S.flags.intro&&!S.flags.team){   // 새 게임은 광장 첫 방문 때 입소식(오래된 세이브는 team 이 이미 있어 건너뛴다)
     S.flags.met=1;
     await say(DN,"다들 와 줘서 고맙다! 이 섬의 물을 만들어 주는 중앙 증류솥이 요즘 말썽이란다.");
     await say(DN,"원인은 솥 안의 물질이 제각각이라는 것. 용질이 섞이고, 압력이 변하고, 기체가 뒤섞이지.");
@@ -4058,7 +4060,7 @@ async function talkDaltonPlaza(){
       hint:"용질이 녹으면 용액의 증기 압력은 어떻게 되는지 떠올려 보렴."});
     S.flags.team=Math.random()<.5?"보일":"샤를";
     await say(DN,`너는 「${S.flags.team}」 팀이야. (보일은 압력과 부피, 샤를은 온도와 부피의 관계를 밝힌 과학자란다.)`);
-    await say(DN,"광장 한쪽의 재료 상자에서 기본 키트를 받고, 남쪽 부두의 배로 네 연구 섬에 가 보렴. 거기서 기초를 익히고 나면 이 광장에서 같이 솥을 고치자. 레이드는 누구나 도전할 수 있어!");
+    await say(DN,"광장 한쪽의 재료 상자에서 기본 키트를 받아 가렴. 그리고 가운데 솥 골렘에게 E를 누르면 같이 솥을 고칠 수 있어. 레이드는 누구나 도전할 수 있단다!");
     save();return;
   }
   const c=await ask(DN,"광장에는 처음이 아니구나. 무엇이 궁금하니?",["솥 골렘 레이드","화학 이야기","그냥 인사했어요"]);
