@@ -1390,7 +1390,8 @@ function dockApply(){
 }
 const blockingWin=()=>!!curWin&&!curWin.dock;
 $("wx").onclick=closeWin;
-const busy=()=>!!dl||blockingWin()||fade.dir!==0||!started||scene==="cut";
+const busy=()=>!!dl||blockingWin()||fade.dir!==0||!started||scene==="cut"||endingFxOn;
+let endingFxOn=false;   // 엔딩 연출이 재생되는 동안 이동·상호작용을 막는다
 function toast(m,ms=3200){const t=$("toast");t.textContent=m;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.opacity=0,ms)}
 function stepper(get,set,min,max,fmtf,onch){
   const w=el("span","row"),m=el("button","btn sm","−"),p=el("button","btn sm","+"),v=el("b","",fmtf(get()));
@@ -4613,13 +4614,69 @@ async function askLeaveIce(){if(await ask("","배를 타고 내 섬으로 돌아
 const END_COINS=200;
 let endingOn=false;
 const endingDue=()=>!S.flags.cleared&&(S.flags.raidWins|0)>0&&!!S.flags.met;
+// 엔딩 연출: 화면 위에 덧씌우는 오버레이(2D·3D 공통). 노을빛 어둠 → 증기 → 불꽃 → ‘섬의 화학자’ 타이틀 → 알게 된 개념 크레딧.
+// 아무 곳이나 누르거나 E·Space·Esc 를 누르면 건너뛴다. 움직임 줄이기 설정이면 불꽃·증기 없이 글자만 잠깐 보여 준다.
+function endingFx(){
+  return new Promise(res=>{
+    const cv=document.createElement("canvas"),dpr=Math.min(2,window.devicePixelRatio||1);
+    cv.style.cssText="position:fixed;inset:0;width:100vw;height:100vh;z-index:60;cursor:pointer;touch-action:none";
+    document.body.append(cv);const c=cv.getContext("2d");let W=0,H=0;
+    const fit=()=>{W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;c.setTransform(dpr,0,0,dpr,0,0)};fit();addEventListener("resize",fit);
+    const names=Object.keys(S.notes).filter(k=>CONCEPTS[k]).map(k=>CONCEPTS[k].t),calm=REDUCE;
+    const T_TITLE=calm?.2:2.2,T_LIST=calm?.8:4,STEP=calm?0:.5,END=calm?3.2:Math.max(10.5,T_LIST+names.length*STEP+3),FADE=.9;
+    const stars=Array.from({length:70},()=>({x:Math.random(),y:Math.random()*.55,p:Math.random()*6,s:.6+Math.random()*1.4}));
+    const rockets=[],sparks=[],puffs=[];let t=0,last=performance.now(),nextR=1.2,nextP=0,done=false;
+    const cols=["#ff6b6b","#ffd166","#6bd6ff","#9dff8a","#d59cff","#ffffff"];
+    const burst=(x,y)=>{const col=cols[Math.floor(Math.random()*cols.length)],n=34;for(let i=0;i<n;i++){const a=i/n*Math.PI*2,v=70+Math.random()*90;sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1.3+Math.random()*.5,age:0,col})}};
+    const finish=()=>{if(done)return;done=true;removeEventListener("resize",fit);removeEventListener("keydown",key,true);cv.remove();endingFxOn=false;res()};
+    const key=e=>{if(e.code==="KeyE"||e.code==="Space"||e.code==="Escape"||e.code==="Enter"){e.preventDefault();e.stopImmediatePropagation();skip()}};
+    let skipAt=0;const skip=()=>{if(!skipAt)skipAt=t};
+    cv.addEventListener("pointerdown",e=>{e.preventDefault();skip()});addEventListener("keydown",key,true);
+    endingFxOn=true;
+    const alpha=x=>Math.max(0,Math.min(1,x));
+    function loop(now){
+      if(done)return;
+      const dt=Math.min(.25,(now-last)/1000);last=now;t+=dt;
+      let master=alpha(t/1.2);if(skipAt)master=Math.min(master,alpha(1-(t-skipAt)/.5));else if(t>END-FADE)master=alpha((END-t)/FADE);
+      if(skipAt&&t-skipAt>=.5||t>=END){finish();return}
+      c.clearRect(0,0,W,H);
+      // 노을빛 어둠
+      const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,`rgba(12,16,48,${.82*master})`);g.addColorStop(.6,`rgba(52,34,92,${.6*master})`);g.addColorStop(1,`rgba(255,150,90,${.38*master})`);c.fillStyle=g;c.fillRect(0,0,W,H);
+      if(!calm){
+        for(const s of stars){c.fillStyle=`rgba(255,255,255,${(.35+.65*Math.abs(Math.sin(t*1.6+s.p)))*master})`;c.fillRect(s.x*W,s.y*H,s.s,s.s)}
+        // 증기: 아래 가운데에서 맑은 증기가 피어오른다
+        nextP-=dt;if(nextP<=0){nextP=.09;puffs.push({x:W*(.46+Math.random()*.08),y:H*.98,r:14+Math.random()*16,vx:(Math.random()-.5)*16,vy:-(40+Math.random()*30),age:0,life:3.2})}
+        for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];p.age+=dt;if(p.age>p.life){puffs.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=dt*10;const a=(1-p.age/p.life)*.22*master;c.fillStyle=`rgba(235,246,255,${a})`;c.beginPath();c.arc(p.x,p.y,p.r,0,7);c.fill()}
+        // 불꽃
+        nextR-=dt;if(nextR<=0&&t<END-2.5){nextR=.45+Math.random()*.5;const x=W*(.12+Math.random()*.76);rockets.push({x,y:H,ty:H*(.14+Math.random()*.3),v:H*.9})}
+        for(let i=rockets.length-1;i>=0;i--){const r=rockets[i];r.y-=r.v*dt;c.fillStyle=`rgba(255,240,200,${.9*master})`;c.fillRect(r.x-1,r.y,2,10);if(r.y<=r.ty){burst(r.x,r.y);rockets.splice(i,1)}}
+        for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.age+=dt;if(p.age>p.life){sparks.splice(i,1);continue}p.vy+=90*dt;p.vx*=.985;p.x+=p.vx*dt;p.y+=p.vy*dt;c.globalAlpha=(1-p.age/p.life)*master;c.fillStyle=p.col;c.fillRect(p.x,p.y,2.4,2.4)}
+        c.globalAlpha=1;
+      }
+      // 타이틀
+      const ta=alpha((t-T_TITLE)/.9)*master,fs=Math.max(26,Math.min(58,W*.06));
+      c.textAlign="center";c.textBaseline="middle";
+      if(ta>0){c.shadowColor="rgba(255,210,120,.8)";c.shadowBlur=18;c.fillStyle=`rgba(255,244,214,${ta})`;c.font=`bold ${fs}px sans-serif`;c.fillText("🎓 섬의 화학자",W/2,H*.24-(1-ta)*10);c.shadowBlur=0;
+        c.font=`${Math.max(14,fs*.36)}px sans-serif`;c.fillStyle=`rgba(255,236,200,${ta*.9})`;c.fillText("화학 섬 이야기 — 클리어!",W/2,H*.24+fs*.85)}
+      // 알게 된 개념 크레딧
+      if(names.length&&t>=T_LIST){const two=names.length>7,rows=two?Math.ceil(names.length/2):names.length,lh=Math.max(24,Math.min(34,H*.05)),y0=H*.42,f2=Math.max(14,Math.min(20,W*.026));
+        c.font=`${f2}px sans-serif`;c.fillStyle=`rgba(190,225,255,${alpha((t-T_LIST)/.6)*master})`;c.fillText("— 내가 알게 된 화학 —",W/2,y0-lh);
+        names.forEach((n,i)=>{const a=alpha((t-T_LIST-i*STEP)/.6)*master;if(a<=0)return;const col=two?(i<rows?0:1):0,row=two?(i%rows):i,x=W/2+(two?(col?1:-1)*Math.min(W*.22,170):0);
+          c.fillStyle=`rgba(255,248,230,${a})`;c.fillText("📘 "+n,x,y0+row*lh+(1-a)*8)})}
+      if(t>T_LIST+names.length*STEP+.4&&!skipAt){c.font=`${Math.max(12,W*.018)}px sans-serif`;c.fillStyle=`rgba(255,255,255,${.5*master})`;c.textAlign="right";c.fillText("누르면 건너뛰기",W-14,H-12)}
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  });
+}
 async function playEnding(again){
   if(endingOn)return;endingOn=true;
   if(!again){S.flags.cleared=S.day;S.coins+=END_COINS;S.inv.golemstatue=have("golemstatue")+1;save();updateHud()}
   await say(DN,"해냈구나! 끓어 넘치던 솥 골렘이 잠잠해졌어. 섬 전체가 다시 평화로워졌단다.");
   await say(DN,"설탕 한 스푼을 녹이던 네가 증기 압력을 낮추고, 끓는점을 다스리고, 기체의 분압까지 맞췄지.");
-  await say(DN,"소금으로 눈길을 열고, 철로 몸을 녹이고, 반감기로 옛 물건의 나이도 읽었고 말이야. 화학은 늘 네 곁에 있었단다.");
+  await say(DN,"소금으로 눈길을 열고, 철로 몸을 녹이고, 반감기로 옛 물건의 나이도 읽고, 수정 동굴 연못에서는 결정까지 키웠지. 화학은 늘 네 곁에 있었단다.");
   await say(DN,"이제 너를 ‘섬의 화학자’라고 부르마. 작은 선물을 준비했으니 받아 주렴.");
+  await endingFx().catch(e=>console.warn("엔딩 연출 오류:",e));
   endingOn=false;winEnding();
 }
 function winEnding(){
