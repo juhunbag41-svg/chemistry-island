@@ -292,7 +292,7 @@ function syncMarks(){const ms=clearMarks(),k=ms.map(m=>m.tx+"_"+m.ty).join("|");
   for(const m of ms){const g=group(m.tx+.5,0,m.ty+.5,markGroup);
     part(g,CYL,"#3a3f52",[0,.7,0],[.07,1.4,.07]);part(g,CYL,"#b87333",[0,1.42,0],[.22,.05,.22]);
     part(g,BOX,lampMat,[0,1.2,0],[.26,.3,.26],false);part(g,BOX,"#46e6d6",[.2,1.32,0],[.28,.12,.02],false);
-    const pool=new THREE.Mesh(new THREE.CircleGeometry(1.5,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:"#ffb860",transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));pool.position.y=.04;pool.visible=false;g.add(pool);markPools.push(pool)}}   // 밤에는 등이 밝아지고 바닥에 따뜻한 빛 웅덩이가 생긴다
+    const pool=new THREE.Mesh(new THREE.CircleGeometry(1.9,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:"#ffb860",transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));pool.position.y=.04;pool.visible=false;g.add(pool);markPools.push(pool)}}   // 밤에는 등이 밝아지고 바닥에 따뜻한 빛 웅덩이가 생긴다
 const decoGroup=group();let decoKey="";
 function syncDeco(){const k=S.placed.map(p=>p.id+p.tx+"_"+p.ty).join("|");if(k===decoKey)return;decoKey=k;decoGroup.clear();
   for(const p of S.placed){const g=group(p.tx+.5,0,p.ty+.5,decoGroup);
@@ -849,7 +849,7 @@ function draw(){
   clouds.forEach((c,i)=>{c.position.x+=dt*(.2+i*.015);if(c.position.x>MW+20)c.position.x=-20});
   for(const f of flies){const t=T3*.5+f.ph;f.g.position.set(f.x+Math.sin(t*1.3)*1.8,.55+Math.sin(T3*2.2+f.ph)*.18,f.z+Math.cos(t)*1.6);f.g.rotation.y=-Math.atan2(Math.cos(t*1.3),-Math.sin(t))+Math.PI/2;const w=Math.sin(T3*16+f.ph)*.9;f.a.rotation.z=w;f.b.rotation.z=-w}
   foam3.opacity=.34+Math.sin(T3*1.3)*.1;paintSky3(dayTint());
-  {const n=nightAmt();winMat.emissive.set(n>.05?"#ffc860":"#245468");winMat.emissiveIntensity=n>.05?.35+n*1.1:1;lampMat.emissive.set("#ffb040");lampMat.emissiveIntensity=.25+n*1.6;for(const p of markPools){p.material.opacity=n*.2*(.92+Math.sin(T3*3+p.parent.position.x)*.08);p.visible=n>.02}}
+  {const n=nightAmt();winMat.emissive.set(n>.05?"#ffc860":"#245468");winMat.emissiveIntensity=n>.05?.35+n*1.1:1;lampMat.emissive.set("#ffb040");lampMat.emissiveIntensity=.25+n*1.6;for(const p of markPools){p.material.opacity=n*.42*(.92+Math.sin(T3*3+p.parent.position.x)*.08);p.visible=n>.02}}
   if(!puffs.length)buildPuffs();
   for(const p of puffs){const u=(T3*.2+p.ph)%1;p.m.position.set(p.s.x+u*.7+Math.sin(u*6+p.ph*9)*.08,p.s.y+u*2.4,p.s.z-u*.2);p.m.scale.setScalar(.14+u*.45);p.m.material.opacity=Math.sin(u*Math.PI)*.36}
   {const px=P.x/16,pz=P.y/16,w=(v,c)=>((v-c+13)%26+26)%26-13+c;for(let i=0;i<PET;i++){const s=petSeed[i];petPos[i*3]=w(s[0]+Math.sin(T3*.5+s[4])*.9+T3*.3,px);petPos[i*3+1]=10-((s[1]+T3*s[3])%10);petPos[i*3+2]=w(s[2]+Math.cos(T3*.4+s[4])*.7,pz)}petGeo.attributes.position.needsUpdate=true}
