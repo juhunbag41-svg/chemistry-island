@@ -130,7 +130,8 @@ export function makeBattle3(plzScene,{M,part,eyes,BOX,SPH,BALL,CONE,CYL}){
   fwGeo.setAttribute("position",new THREE.BufferAttribute(fwPos,3));fwGeo.setAttribute("color",new THREE.BufferAttribute(fwCol,3));
   const fwPts=new THREE.Points(fwGeo,new THREE.PointsMaterial({size:.5,map:fwSprite,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
   fwPts.frustumCulled=false;fwPts.visible=false;plzScene.add(fwPts);
-  const fw={b:new Array(FW_N).fill(null),wonT:0,next:0,last:performance.now(),n:0};
+  const fwLight=new THREE.PointLight("#ffffff",0,22);fwLight.position.set(24,4.5,16.5);plzScene.add(fwLight);   // 터질 때마다 아레나 바닥이 그 색으로 번쩍인다
+  const fw={fl:0,b:new Array(FW_N).fill(null),wonT:0,next:0,last:performance.now(),n:0};
   function fwUpdate(won){
     const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-fw.last)/1000));fw.last=now;
     const shoot=(x,y,z,delay)=>{
@@ -145,6 +146,7 @@ export function makeBattle3(plzScene,{M,part,eyes,BOX,SPH,BALL,CONE,CYL}){
     for(let j=0;j<FW_N;j++){const b=fw.b[j];
       if(b&&(b.age+=dt)>1.9){fw.b[j]=null}
       const live=fw.b[j];
+      if(live&&live.age>=0&&!live.popped){live.popped=true;fw.fl=Math.min(1.4,fw.fl+.8);fwLight.color.setRGB(live.c[0],live.c[1],live.c[2])}
       for(let i=0;i<FW_P;i++){const o=(j*FW_P+i)*3;
         if(!live){fwCol[o]=fwCol[o+1]=fwCol[o+2]=0;continue}
         alive=true;
@@ -154,6 +156,7 @@ export function makeBattle3(plzScene,{M,part,eyes,BOX,SPH,BALL,CONE,CYL}){
         const e=(1-Math.exp(-2.6*live.age))/2.6,f=Math.pow(Math.max(0,1-live.age/1.9),1.3),cc=i<FW_P/2?live.c2:live.c;
         fwPos[o]=live.x+live.v[i*3]*e;fwPos[o+1]=live.y+live.v[i*3+1]*e-1.7*live.age*live.age;fwPos[o+2]=live.z+live.v[i*3+2]*e;
         fwCol[o]=cc[0]*f;fwCol[o+1]=cc[1]*f;fwCol[o+2]=cc[2]*f}}
+    fw.fl*=Math.exp(-5*dt);fwLight.intensity=fw.fl*(REDUCE?1.2:3.6);
     fwPts.visible=alive;if(alive){fwGeo.attributes.position.needsUpdate=true;fwGeo.attributes.color.needsUpdate=true}
   }
 
