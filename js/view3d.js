@@ -578,7 +578,7 @@ function drawPlaza(dt){
   g.steam.forEach((s,i)=>{const p=(T3*(lobby||cheer?.9:.45)+i/10)%1,sz=(.12+p*.34)*(cheer?1.5:1);s.visible=!lost;s.position.set(((i*37)%17-8)*.1+Math.sin(T3*2+i)*.14,3.75+p*2.3,((i*23)%11-5)*.1);s.scale.setScalar(sz*(1-p*p))});
   g.boat.position.y=-.38+Math.sin(T3*1.6)*.05;g.flags.forEach((f,i)=>f.rotation.y=Math.sin(T3*3+i)*.35);
   // 화산섬 분위기: 틈의 주황빛 맥박, 불꽃 일렁임, 분출구 증기, 화산 연기, 날리는 불씨
-  const ia=PLZ.introAt?(performance.now()-PLZ.introAt)/1000:9,ie=ia<3.6?Math.pow(1-ia/3.6,2):0;   // 들어온 직후에는 분출구 증기가 한꺼번에 뿜어 환영하듯 오른다
+  const ia=PLZ.introAt?(performance.now()-PLZ.introAt)/1000:9,ie=ia<3.6&&!REDUCE?Math.pow(1-ia/3.6,2):0;   // 들어온 직후에는 분출구 증기가 한꺼번에 뿜어 환영하듯 오른다
   // 위험도 d 가 오르면 틈과 불빛이 붉고 세게 뛰고 증기가 많아진다. 단계가 바뀌는 순간(fl)에는 단계 색으로 번쩍이고 증기가 확 뿜는다.
   g.crackMat.color.setRGB(1,(.36+.16*Math.sin(T3*1.9))*(1-d*.62)+fl*.3*fc[1],.1*(1-d*.5)+fl*.3*fc[2]);
   g.pl1.color.setRGB(1-fl*(1-fc[0])*.6,.48-.3*d+fl*(fc[1]-.48)*.6,.23-.1*d+fl*(fc[2]-.23)*.6);
@@ -823,7 +823,7 @@ function follow(dt,s){
   const gx=clamp((BT_GOLEM[0]-P.x)/16*.25,-2.5,2.5)*war,gz=clamp((BT_GOLEM[1]-P.y)/16*.45,-3.4,2.2)*war,back=12.4-.2*war,up=9.6+3.8*war;
   const sn=Math.sin(view.yaw),cs=Math.cos(view.yaw),target=v.set(P.x/16-sn*.6+gx,.7+lookY,P.y/16-cs*.6+gz);if(snap||look.distanceTo(target)>8){look.copy(target);snap=false}else look.lerp(target,Math.min(1,dt*7));
   // 섬 진입 연출: 들어온 직후에는 멀리서 높이 내려다보며 한 바퀴 돌듯 천천히 다가온다(PLZ.introAt 은 index.html 의 enterPlaza 가 적는다)
-  const ia=scene==="plaza"&&PLZ.introAt&&!fight?(performance.now()-PLZ.introAt)/1000:9,ie=ia<3.6?Math.pow(1-ia/3.6,2.2):0,y2=view.yaw+ie*1.1,sn2=Math.sin(y2),cs2=Math.cos(y2),kk=1+ie*.85;
+  const ia=scene==="plaza"&&PLZ.introAt&&!fight?(performance.now()-PLZ.introAt)/1000:9,ie=ia<3.6&&!REDUCE?Math.pow(1-ia/3.6,2.2):0,y2=view.yaw+ie*1.1,sn2=Math.sin(y2),cs2=Math.cos(y2),kk=1+ie*.85;
   camera.position.set(look.x+sn2*back*zoom*kk,look.y+up*zoom*(1+ie*1.1),look.z+cs2*back*zoom*kk);camera.lookAt(look);
   if(fight&&BT.shake>0&&!REDUCE){const k=Math.min(1.3,BT.shake/.18)*.12;camera.position.x+=(Math.random()-.5)*k*2;camera.position.y+=(Math.random()-.5)*k*2}   // 피격·큰 공격에 짧게 흔들린다
   camera.updateMatrixWorld();
