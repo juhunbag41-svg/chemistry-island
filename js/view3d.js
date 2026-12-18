@@ -396,6 +396,7 @@ const plzSky=document.createElement("canvas");plzSky.width=4;plzSky.height=256;
 {const g=plzSky.getContext("2d"),gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,"#0c1230");gr.addColorStop(.55,"#232b5c");gr.addColorStop(.85,"#6a3f66");gr.addColorStop(1,"#d9784a");g.fillStyle=gr;g.fillRect(0,0,4,256)}
 const plzSkyTex=new THREE.CanvasTexture(plzSky);plzSkyTex.colorSpace=THREE.SRGBColorSpace;
 const plzScene=new THREE.Scene();plzScene.background=plzSkyTex;plzScene.fog=new THREE.Fog("#1c2448",26,62);
+const plzTint=new THREE.Color("#a9bcf5"),plzTintGoal=new THREE.Color(),PLZ_TINT={p1:"#a9d4f5",p2:"#f5b496",p3:"#bfa6f7",won:"#b8f0c8",lost:"#7c7c8a"};
 const plzHemi=new THREE.HemisphereLight("#a9bcf5","#46344a",1.7),plzSun=new THREE.DirectionalLight("#ffae78",1.9);
 plzSun.castShadow=true;plzSun.shadow.mapSize.set(1536,1536);Object.assign(plzSun.shadow.camera,{left:-17,right:17,top:17,bottom:-17,near:1,far:60});plzSun.shadow.bias=-.0004;plzSun.shadow.normalBias=.03;
 plzScene.add(plzHemi,plzSun,plzSun.target);
@@ -553,7 +554,9 @@ function drawPlaza(dt){
   g.pot.scale.set(1,1+Math.sin(T3*beat)*.018,1);g.lid.position.y=2.12+(lobby?Math.max(0,Math.sin(T3*9))*.14:0);
   g.arms.forEach((a,i)=>a.rotation.z=(i?1:-1)*(won?-.1:Math.sin(T3*beat)*.12+(lobby?.25:0)));
   g.open.visible=!won&&!lost;g.shut.visible=won||lost;
+  const act=st==="p1"||st==="p2"||st==="p3",d=act?RD.danger:0,fl=RD.flash>0&&!REDUCE?RD.flash/.9:0,fc=({p1:[.45,.85,1],p2:[1,.6,.25],p3:[.72,.55,1],won:[.6,1,.65],lost:[.4,.4,.45]})[RD.flashSt]||[1,1,1];
   g.eyeMat.color.set(lobby?"#ff8a3a":"#ffd84a");g.body.color.set(won?"#a8d8bc":lost?"#74747e":"#ffffff");
+  if(act)g.body.color.setRGB(1,1-d*.4,1-d*.48);   // 위험할수록 솥이 달아올라 붉어진다
   // 압력계 바늘은 레이드 위험도를 따라 움직이고, 뒤의 바퀴는 위험할수록 빨리 돈다
   {const d=st==="p1"||st==="p2"||st==="p3"?RD.danger:0;g.needle.rotation.z=2.2-d*4.2+Math.sin(T3*11)*.04*(d+.3);g.wheel.rotation.z=T3*(.4+d*5)}
   g.fire.forEach((f,i)=>{f.visible=!won&&!lost;f.scale.y=(lobby?.62:.4)+Math.sin(T3*9+i*2)*.09});
@@ -561,8 +564,13 @@ function drawPlaza(dt){
   g.steam.forEach((s,i)=>{const p=(T3*(lobby?.9:.45)+i/10)%1,sz=.12+p*.34;s.visible=!lost;s.position.set(((i*37)%17-8)*.1+Math.sin(T3*2+i)*.14,3.75+p*2.3,((i*23)%11-5)*.1);s.scale.setScalar(sz*(1-p*p))});
   g.boat.position.y=-.38+Math.sin(T3*1.6)*.05;g.flags.forEach((f,i)=>f.rotation.y=Math.sin(T3*3+i)*.35);
   // 화산섬 분위기: 틈의 주황빛 맥박, 불꽃 일렁임, 분출구 증기, 화산 연기, 날리는 불씨
-  g.crackMat.color.setRGB(1,.36+.16*Math.sin(T3*1.9),.1);g.pl1.intensity=2.1+Math.sin(T3*5)*.3+Math.sin(T3*11.3)*.2;g.pl2.intensity=1.4+Math.sin(T3*2.1)*.25;g.foam.opacity=.34+Math.sin(T3*1.3)*.1;
-  for(const p of g.puffs){const t=(T3*.32+p.ph)%1;p.m.position.set(p.x+Math.sin(T3*.8+p.ph*9)*.18*t,p.y0+t*2.8,p.z);p.m.scale.setScalar((.12+t*.46)*(1-t*t*.7))}
+  // 위험도 d 가 오르면 틈과 불빛이 붉고 세게 뛰고 증기가 많아진다. 단계가 바뀌는 순간(fl)에는 단계 색으로 번쩍이고 증기가 확 뿜는다.
+  g.crackMat.color.setRGB(1,(.36+.16*Math.sin(T3*1.9))*(1-d*.62)+fl*.3*fc[1],.1*(1-d*.5)+fl*.3*fc[2]);
+  g.pl1.color.setRGB(1-fl*(1-fc[0])*.6,.48-.3*d+fl*(fc[1]-.48)*.6,.23-.1*d+fl*(fc[2]-.23)*.6);
+  g.pl1.intensity=2.1+d*1.5+Math.sin(T3*(5+d*9))*(.3+d*.35)+Math.sin(T3*11.3)*.2+fl*3.2;g.pl2.intensity=1.4+Math.sin(T3*2.1)*.25+fl*1.4;g.foam.opacity=.34+Math.sin(T3*1.3)*.1;
+  plzTintGoal.set(PLZ_TINT[st]||"#a9bcf5");plzTint.lerp(plzTintGoal,Math.min(1,dt*2.2));plzHemi.color.copy(plzTint);plzHemi.intensity=1.7+fl*.9;
+  g.ph=(g.ph||0)+dt*.32*(1+d*1.3+fl*2.2);
+  for(const p of g.puffs){const t=(g.ph+p.ph)%1;p.m.position.set(p.x+Math.sin(T3*.8+p.ph*9)*.18*t,p.y0+t*2.8*(1+fl*.5),p.z);p.m.scale.setScalar((.12+t*.46)*(1-t*t*.7)*(1+d*.45+fl*.7))}
   for(const s of g.smoke){const t=(T3*.06+s.ph)%1;s.m.position.set(Math.sin(t*5+s.ph*7)*1.2+t*4,13.6+t*9,Math.cos(t*4)*1);s.m.scale.setScalar(1.5+t*3.4)}
   {const p=g.embPos;g.embSeed.forEach((q,i)=>{const t=(T3*q[3]+q[1])%1;p[i*3]=q[0]+Math.sin(T3*.7+q[4])*.8;p[i*3+1]=.2+t*6;p[i*3+2]=q[2]+Math.cos(T3*.6+q[4])*.6});g.embers.geometry.attributes.position.needsUpdate=true}
   battle.update(g,st,T3);
