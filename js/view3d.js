@@ -30,6 +30,8 @@ sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.c
 scene3.add(hemi,sun,sun.target);
 
 const mats=new Map(),M=(c,o={})=>{const k=c+JSON.stringify(o);if(!mats.has(k))mats.set(k,new THREE.MeshLambertMaterial(Object.assign({color:c},o)));return mats.get(k)};
+// 밤이 되면 창문과 처마 등이 따뜻하게 켜진다(낮에는 예전 색 그대로)
+const winMat=new THREE.MeshLambertMaterial({color:"#9fdcf3",emissive:"#245468"}),lampMat=new THREE.MeshLambertMaterial({color:"#ffe9b8",emissive:"#6a4a22"});
 const BOX=new THREE.BoxGeometry(1,1,1),BALL=new THREE.IcosahedronGeometry(1,1),SPH=new THREE.SphereGeometry(1,16,12),CYL=new THREE.CylinderGeometry(1,1,1,10),CONE=new THREE.ConeGeometry(1,1,9),PYR=new THREE.ConeGeometry(1,1,4),ROCK=new THREE.DodecahedronGeometry(1);
 // part(부모, 모양, 색, [x,y,z], [sx,sy,sz])
 function part(p,geo,mat,pos,scl,cast=true){const m=new THREE.Mesh(geo,typeof mat==="string"?M(mat):mat);m.position.set(...pos);if(scl)m.scale.set(...scl);m.castShadow=cast;m.receiveShadow=true;p.add(m);return m}
@@ -156,11 +158,16 @@ const blade=new THREE.ConeGeometry(.06,.4,4);blade.translate(0,.2,0);
 ["#ff7aa8","#ffffff","#ffd84a","#b58cff"].forEach((c,i)=>{const g=new THREE.Group();part(g,CYL,"#4aa04a",[0,.11,0],[.025,.22,.025],false);part(g,SPH,c,[0,.25,0],[.1,.08,.1],false);part(g,SPH,"#ffd84a",[0,.31,0],[.035,.035,.035],false);instances(protos.fl[i]=g,lists.fl[i])});
 
 function house(b){const g=group(b.tx,0,b.ty,statics),roof={home:"#e8794a",kitchen:"#f0a830",workshop:"#6a8ad8",shop:"#d86a9a"}[b.id]||"#e8794a",wall={workshop:"#e8e4da",shop:"#fff4e4"}[b.id]||"#fff0d2";
-  part(g,BOX,wall,[2.5,1,1.5],[4.9,2,3]);part(g,BOX,"#c8a878",[2.5,.1,1.5],[5,.2,3.08]);
+  const roofDark="#"+new THREE.Color(roof).multiplyScalar(.78).getHexString();
+  part(g,BOX,wall,[2.5,1,1.5],[4.9,2,3]);part(g,BOX,"#a8a39a",[2.5,.13,1.5],[5.04,.26,3.1]);
+  part(g,BOX,roofDark,[2.5,1.99,1.5],[5.36,.1,3.6],false);
   const rf=part(g,PYR,roof,[2.5,2.85,1.5],null);rf.scale.set(3.75,1.75,2.5);rf.geometry=PYR.clone().rotateY(Math.PI/4);
   part(g,BOX,"#9b6b43",[2.5,.6,3.03],[.9,1.2,.1]);part(g,SPH,"#ffd84a",[2.78,.6,3.1],[.06,.06,.06]);
-  for(const x of[.95,4.05]){part(g,BOX,"#ffffff",[x,1.15,3.02],[.95,.75,.06]);part(g,BOX,M("#9fdcf3",{emissive:"#245468"}),[x,1.15,3.05],[.8,.6,.04])}
-  part(g,CYL,"#a85a40",[3.9,3,.9],[.22,.9,.22]);smokes.push({x:b.tx+3.9,y:3.6,z:b.ty+.9,ph:smokes.length*.37});
+  {const aw=part(g,BOX,roof,[2.5,1.42,3.22],[1.35,.08,.55]);aw.rotation.x=.18;part(g,BOX,"#bdb7ac",[2.5,.07,3.3],[1.3,.14,.6],false);part(g,BOX,"#6a4a30",[2.5,.16,3.45],[.9,.03,.4],false);
+    part(g,CYL,"#4a4a50",[3.45,1.3,3.1],[.015,.3,.015],false);part(g,SPH,lampMat,[3.45,1.08,3.1],[.1,.12,.1],false);
+    part(g,SPH,"#ffd84a",[2.5,3.76,1.5],[.09,.09,.09],false)}
+  for(const x of[.95,4.05]){part(g,BOX,"#ffffff",[x,1.15,3.02],[.95,.75,.06]);part(g,BOX,winMat,[x,1.15,3.05],[.8,.6,.04]);for(const d of[-.62,.62])part(g,BOX,roofDark,[x+d,1.15,3.04],[.2,.75,.05],false);part(g,BOX,"#e8e2d6",[x,.72,3.07],[1.1,.07,.12],false)}
+  part(g,CYL,"#a85a40",[3.9,3,.9],[.22,.9,.22]);part(g,BOX,"#6a3a2c",[3.9,3.47,.9],[.36,.08,.36],false);smokes.push({x:b.tx+3.9,y:3.6,z:b.ty+.9,ph:smokes.length*.37});
   for(const x of[.5,1.4,3.6,4.5]){part(g,BOX,"#b07a4a",[x,.16,3.55],[.6,.3,.4]);part(g,BALL,"#4fb040",[x,.45,3.55],[.28,.22,.22])}
   part(g,BOX,"#d9b57e",[2.5,.02,3.55],[1,.05,.9],false)}
 function prop(o,parent=statics){const g=group(o.tx,0,o.ty,parent),w=o.tw,k=o.k;
@@ -546,6 +553,7 @@ function draw(){
   clouds.forEach((c,i)=>{c.position.x+=dt*(.2+i*.015);if(c.position.x>MW+20)c.position.x=-20});
   for(const f of flies){const t=T3*.5+f.ph;f.g.position.set(f.x+Math.sin(t*1.3)*1.8,.55+Math.sin(T3*2.2+f.ph)*.18,f.z+Math.cos(t)*1.6);f.g.rotation.y=-Math.atan2(Math.cos(t*1.3),-Math.sin(t))+Math.PI/2;const w=Math.sin(T3*16+f.ph)*.9;f.a.rotation.z=w;f.b.rotation.z=-w}
   foam3.opacity=.34+Math.sin(T3*1.3)*.1;paintSky3(dayTint());
+  {const n=nightAmt();winMat.emissive.set(n>.05?"#ffc860":"#245468");winMat.emissiveIntensity=n>.05?.35+n*1.1:1;lampMat.emissive.set("#ffb040");lampMat.emissiveIntensity=.25+n*1.6}
   if(!puffs.length)buildPuffs();
   for(const p of puffs){const u=(T3*.2+p.ph)%1;p.m.position.set(p.s.x+u*.7+Math.sin(u*6+p.ph*9)*.08,p.s.y+u*2.4,p.s.z-u*.2);p.m.scale.setScalar(.14+u*.45);p.m.material.opacity=Math.sin(u*Math.PI)*.36}
   {const px=P.x/16,pz=P.y/16,w=(v,c)=>((v-c+13)%26+26)%26-13+c;for(let i=0;i<PET;i++){const s=petSeed[i];petPos[i*3]=w(s[0]+Math.sin(T3*.5+s[4])*.9+T3*.3,px);petPos[i*3+1]=10-((s[1]+T3*s[3])%10);petPos[i*3+2]=w(s[2]+Math.cos(T3*.4+s[4])*.7,pz)}petGeo.attributes.position.needsUpdate=true}
