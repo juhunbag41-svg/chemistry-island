@@ -984,6 +984,7 @@ function blockedOut(tx,ty){
 function blockedT(tx,ty){
   if(scene==="plaza")return blockedPlaza(tx,ty);
   if(scene==="mine")return blockedMine(tx,ty);
+  if(scene==="cave")return blockedCave(tx,ty);
   if(scene==="ice")return blockedIce(tx,ty);
   if(scene==="out")return blockedOut(tx,ty);
   if(tx<0||ty<0||tx>=CUR.w||ty>=CUR.h)return true;
@@ -1017,7 +1018,7 @@ let temp=100,warmT=0,coldStep=0;
 const SICK_MUL=.7;
 const sick=()=>!!S.flags.cold&&scene!=="plaza";
 const coldMul=()=>Math.min(sick()?SICK_MUL:1,scene!=="ice"?1:temp<=WARM.freeze?.7:temp<=WARM.cool?.85:1)*(foodFx.spd>performance.now()?foodFx.spdV:1);
-const canCure=()=>scene!=="ice"&&scene!=="mine"&&scene!=="plaza"&&scene!=="cut";
+const canCure=()=>scene!=="ice"&&scene!=="mine"&&scene!=="cave"&&scene!=="plaza"&&scene!=="cut";
 function useMedicine(){
   if(!S.flags.cold){toast("지금은 아프지 않아요.",2000);return false}
   if(!have("coldmed")){toast("감기약이 없어요. 공방 제작대에서 꽃 2 + 설탕 1 + 물 1로 만들어요.",3600);return false}
@@ -1113,6 +1114,8 @@ function pickTarget(){
     for(const it of PLZ.inter)test(it);
   }else if(scene==="mine"){
     for(const it of MINE.inter)test(it);
+  }else if(scene==="cave"){
+    for(const it of CAVE.inter)test(it);
   }else if(scene==="ice"){
     for(const it of ICE.inter)test(it);
     if(!best){const tx=Math.floor(f.x/16),ty=Math.floor(f.y/16);if(itile(tx,ty)===T.POND)best={rx:tx*16,ry:ty*16,rw:16,rh:16,label:()=>"얼음 캐기",act:()=>chipIce()}}
@@ -1223,7 +1226,7 @@ const isOpen=s=>s==="out"||s==="plaza"||s==="mine"||s==="ice";   // 바깥 장�
 function camSnap(){updateCam(1e3)}
 function updateCam(dt){
   if(scene==="cut")return;
-  if(isOpen(scene)){const[w,h]=scene==="plaza"?[PW,PH]:scene==="mine"?[MIW,MIH]:scene==="ice"?[ICW,ICH]:[MW,MH],tx=clamp(P.x-VW/2,0,w*16-VW),ty=clamp(P.y-VH/2-6,0,h*16-VH);cam.x+=(tx-cam.x)*Math.min(1,dt*6);cam.y+=(ty-cam.y)*Math.min(1,dt*6)}
+  if(isOpen(scene)||scene==="cave"){const[w,h]=scene==="plaza"?[PW,PH]:scene==="cave"?[CVW,CVH]:scene==="mine"?[MIW,MIH]:scene==="ice"?[ICW,ICH]:[MW,MH],tx=clamp(P.x-VW/2,0,w*16-VW),ty=clamp(P.y-VH/2-6,0,h*16-VH);cam.x+=(tx-cam.x)*Math.min(1,dt*6);cam.y+=(ty-cam.y)*Math.min(1,dt*6)}
   else{cam.x=-((VW-CUR.w*16)>>1);cam.y=-(((VH-CUR.h*16)>>1)-4)}
 }
 function newDay(quiet){
@@ -1577,7 +1580,7 @@ function winMap(){
     lab("연구 공간",13.5,19.6);lab("이벤트 광장",53,15.4);lab("얼음 연못",54,35.4);lab("해변",12,40);lab("숲·풀밭",24,35);
     x.fillStyle="#3a7ee0";x.beginPath();x.arc(D.x/16*7,D.y/16*7,5,0,7);x.fill();
     const pp=scene==="out"?[P.x,P.y]:lastOut;x.fillStyle="#e83a3a";x.beginPath();x.arc(pp[0]/16*7,pp[1]/16*7,5,0,7);x.fill();
-    b.append(c,el("div","note",(scene==="mine"||scene==="ice"?`지금은 ${scene==="mine"?"채굴섬":"얼음섬"}에 있어요(🔴는 돌아올 선착장).　`:"")+"🔴 나　🔵 돌턴 박사　(이벤트 광장은 다리를 고친 뒤 갈 수 있어요)"));
+    b.append(c,el("div","note",(scene==="mine"||scene==="ice"||scene==="cave"?`지금은 ${scene==="mine"?"채굴섬":scene==="cave"?"수정 동굴":"얼음섬"}에 있어요(🔴는 돌아올 선착장).　`:"")+"🔴 나　🔵 돌턴 박사　(이벤트 광장은 다리를 고친 뒤 갈 수 있어요)"));
   },560);
 }
 function winHelp(){
@@ -1755,6 +1758,7 @@ function drawObj(o,fr){
   case"booth":R(x,y-4,32,6,"#e8a838");for(let i=0;i<4;i++)R(x+i*8,y-4,4,6,"#fff");R(x+1,y+2,30,12,"#d9b078");R(x+4,y+4,6,4,"#6fd0ea");R(x+14,y+4,6,4,"#e86a8a");R(x+22,y+4,6,4,"#ffd84a");break;
   case"node":drawNode(o.n,fr);break;
   case"mn":drawMineObj(o);break;
+  case"cv":drawCaveObj(o);break;
   case"ic":drawIceObj(o);break;
   case"bld":drawBld(o.b);break;
   }
@@ -1912,6 +1916,8 @@ function render(){
     plazaRender(fr,dr);
   }else if(scene==="mine"){
     mineRender(fr,dr);
+  }else if(scene==="cave"){
+    caveRender(fr,dr);
   }else if(scene==="ice"){
     iceRender(fr,dr);
   }else{
@@ -1930,7 +1936,7 @@ function render(){
   dr.push([P.y+.5,()=>{if(BT.on&&BT.hp>0&&BT.invul>0&&BT.roll<=0&&Math.floor(time*14)%2)return;   // 피격 직후 깜빡임
     person(P.x,P.y,P.dir,P.fr,P.moving&&!busy(),palP(),ANIM.p)}]);
   dr.sort((a,b)=>a[0]-b[0]);dr.forEach(d=>d[1]());
-  {const c=dayTint(),m=isOpen(scene)?1:.4,r=Math.round(255+(c[0]-255)*m),gg=Math.round(255+(c[1]-255)*m),bb=Math.round(255+(c[2]-255)*m);
+  {const c=dayTint(),m=scene==="cave"?0:isOpen(scene)?1:.4,r=Math.round(255+(c[0]-255)*m),gg=Math.round(255+(c[1]-255)*m),bb=Math.round(255+(c[2]-255)*m);
     if(r<255||gg<255||bb<255){g.globalCompositeOperation="multiply";g.fillStyle=`rgb(${r},${gg},${bb})`;g.fillRect(0,0,VW,VH);g.globalCompositeOperation="source-over"}}
   if(scene==="out"){drawLights();drawFireflies()}
   if(scene==="plaza")plazaRaidFx();
@@ -1965,6 +1971,8 @@ function render3dIsland(){
   if(scene==="shop"){const[sx,sy]=VIEW3D.project(KEEPER.x,KEEPER.y,2);name(sx,sy,"아보가드로","#ffe8b0")}
   if(scene==="mine")for(const o of MINE.objs){const L=o.sub==="cave"?["수정 동굴",1.5,0,3.15]:o.sub==="tent"?["연구 천막",1.5,1,3]:o.sub==="post"&&o.name?[o.name,3.5,2,1.4]:null;if(!L)continue;
     const x=(o.tx+L[1])*16,y=(o.ty+L[2])*16;if(Math.hypot(x-P.x,y-P.y)<170){const[sx,sy]=VIEW3D.project(x,y,L[3]);name(sx,sy,L[0],"#fff7d6")}}
+  if(scene==="cave")for(const o of CAVE.objs){const L=o.sub==="door"?["고대 유적의 문",2.5,4,3.6]:o.sub==="tent"?["야영지",1.5,1,2.6]:o.sub==="frame"?["옛 갱도",2,2,3.4]:o.sub==="exitarch"?["동굴 밖으로",1.5,1,2.4]:null;if(!L)continue;
+    const x=(o.tx+L[1])*16,y=(o.ty+L[2])*16;if(Math.hypot(x-P.x,y-P.y)<190){const[sx,sy]=VIEW3D.project(x,y,L[3]);name(sx,sy,L[0],"#fff7d6")}}
   if(scene==="ice"&&!S.flags.iceOpen){const x=ICE_GATE[0][0]*16+8,y=(ICE_GATE[0][1]+1)*16;if(Math.hypot(x-P.x,y-P.y)<170){const[sx,sy]=VIEW3D.project(x,y,1.9);name(sx,sy,"눈더미","#e8fbff")}}
   if(scene==="plaza"){
     const who=(x,y,n)=>{const[sx,sy]=VIEW3D.project(x,y,2.05);name(sx,sy,n,"#fff7d6")},emo=(x,y,e)=>{const[sx,sy]=VIEW3D.project(x,y,2.7);drawEmote(sx,sy,e)};
@@ -4021,9 +4029,9 @@ async function talkDaltonPlaza(){
 // 광석은 본섬 재료와 같은 S.nodes 를 써서 바위마다 하루 한 번 캘 수 있고, 날이 바뀌면 다시 생긴다.
 const MIW=50,MIH=34;
 const MINE={built:false,tiles:new Uint8Array(MIW*MIH),solid:new Uint8Array(MIW*MIH),objs:[],inter:[],ground:null,gsp:null,spawn:[25*16,29*16+8],hits:{}};
-const MINE_CRYSTAL=[[21,8],[28,7],[31,9]],CRYSTAL_HITS=4;
+const CRYSTAL_HITS=4;   // 별빛 광석 바위는 수정 동굴 안쪽에 있다(CAVE_STAR)
 const MINE_RELIC=[[15,24],[17,23],[17,25]];
-const MINE_ORE=[[17,10],[22,9],[28,9],[33,11],[15,14],[20,13],[26,12],[31,15],[36,14],[18,18],[29,19],[34,18]];
+const MINE_ORE=[[17,10],[22,9],[28,9],[33,11],[15,14],[20,13],[26,12],[31,15]];   // 바깥 철광석 8곳(번호 0~7). 8~11번은 동굴 안(CAVE_ORE)
 const mtile=(x,y)=>x<0||y<0||x>=MIW||y>=MIH?0:MINE.tiles[y*MIW+x];
 function blockedMine(tx,ty){return tx<0||ty<0||tx>=MIW||ty>=MIH||!landT(MINE.tiles[ty*MIW+tx])||!!MINE.solid[ty*MIW+tx]}
 function buildMineOnce(){
@@ -4034,7 +4042,7 @@ function buildMineOnce(){
   for(let y=0;y<MIH;y++)for(let x=0;x<MIW;x++)if(Tl[idx(x,y)]===T.GRASS){let n=false;for(let dy=-2;dy<=2&&!n;dy++)for(let dx=-2;dx<=2;dx++)if(mtile(x+dx,y+dy)===T.WATER){n=true;break}if(n)beach.push(idx(x,y))}
   beach.forEach(i=>Tl[i]=T.SAND);
   // 채석장 바닥(T.PLAZA 를 돌바닥으로 그린다)
-  for(let y=0;y<MIH;y++)for(let x=0;x<MIW;x++){const dx=(x+.5-25.5)/14,dy=(y+.5-14)/8.2,n=Math.sin(x*1.3)*.07+Math.sin(y*1.7+x*.5)*.06;if(dx*dx+dy*dy<1+n&&landT(Tl[idx(x,y)]))Tl[idx(x,y)]=T.PLAZA}
+  for(let y=0;y<MIH;y++)for(let x=0;x<MIW;x++){const dx=(x+.5-25.5)/18,dy=(y+.5-14)/8.2,n=Math.sin(x*1.3)*.07+Math.sin(y*1.7+x*.5)*.06;if(dx*dx+dy*dy<1+n&&landT(Tl[idx(x,y)]))Tl[idx(x,y)]=T.PLAZA}
   for(let y=20;y<=26;y++)for(let x=24;x<=25;x++)if(Tl[idx(x,y)]!==T.PLAZA)Tl[idx(x,y)]=T.PATH;
   for(let y=27;y<=31;y++)for(let x=24;x<=25;x++)Tl[idx(x,y)]=T.DECK;
   // 발굴터(흙바닥)와 두 갈래 길
@@ -4044,14 +4052,10 @@ function buildMineOnce(){
   const add=(o,solid=true)=>{MINE.objs.push(o);for(let j=0;j<o.th;j++)for(let i=0;i<o.tw;i++){used[idx(o.tx+i,o.ty+j)]=1;if(solid)MINE.solid[idx(o.tx+i,o.ty+j)]=1}};
   keep(22,20,27,31);keep(12,22,21,27);keep(20,24,23,24);keep(26,20,34,25);
   // 채석장 북쪽 절벽
-  for(let x=13;x<=38;x++){let y=0;while(y<MIH&&Tl[idx(x,y)]!==T.PLAZA)y++;if(y<14)add({k:"mn",sub:"cliff",tx:x,ty:y,tw:1,th:1,sy:(y+1)*16})}
+  for(let x=9;x<=42;x++){let y=0;while(y<MIH&&Tl[idx(x,y)]!==T.PLAZA)y++;if(y<14)add({k:"mn",sub:"cliff",tx:x,ty:y,tw:1,th:1,sy:(y+1)*16})}
   // 북쪽 절벽의 수정 동굴 입구와 별빛 광석 바위 3곳
   add({k:"mn",sub:"cave",tx:24,ty:7,tw:3,th:1,sy:8*16+1});
-  MINE.inter.push({rx:24*16,ry:7*16,rw:48,rh:16,label:()=>"수정 동굴 입구 살펴보기",act:()=>msg("동굴 안쪽은 무너져 막혀 있다.\n입구 옆의 반짝이는 바위에서 별빛 광석(게임 속 광물)을 캘 수 있다.")});
-  MINE_CRYSTAL.forEach(([x,y],i)=>{
-    const n={id:"mine_star"+i,kind:"crystal",tx:x,ty:y,item:"starore",max:1};
-    add({k:"node",n,tx:x,ty:y,tw:1,th:1,sy:(y+1)*16});
-    MINE.inter.push({rx:x*16,ry:y*16,rw:16,rh:16,label:()=>(S.nodes[n.id]||0)>=n.max?"빈 수정 바위 (내일 다시)":`✨ 별빛 광석 캐기 (${MINE.hits[n.id]||0}/${CRYSTAL_HITS})`,act:()=>mineCrystal(n)})});
+  MINE.inter.push({rx:24*16,ry:7*16,rw:48,rh:16,label:()=>"⛏️ 수정 동굴로 들어가기",act:()=>enterCave()});
   // 철광석 바위
   MINE_ORE.forEach(([x,y],i)=>{
     const n={id:"mine_ore"+i,kind:"ore",tx:x,ty:y,item:"ironore",max:1};
@@ -4069,14 +4073,15 @@ function buildMineOnce(){
   add({k:"mn",sub:"cart",tx:28,ty:23,tw:2,th:1,sy:24*16});
   MINE.inter.push({rx:28*16,ry:23*16,rw:32,rh:16,label:()=>"광석 수레 보기",act:()=>msg(`낡은 광석 수레다.\n지금 가진 철광석: ${have("ironore")}개`)});
   add({k:"sign",tx:22,ty:25,tw:1,th:1,sy:26*16});
-  MINE.inter.push({rx:22*16,ry:25*16,rw:16,rh:16,label:()=>"안내판 읽기",act:()=>msg("⛏️ 채굴섬\n⬆ 채석장: 붉은 줄무늬 바위가 철광석이에요. 바위마다 하루 한 번 캘 수 있어요.\n⬆ 채석장 북쪽: 수정 동굴 입구의 별빛 광석은 여러 번 두드려야 해요.\n⬅ 발굴터: 유물 지점 3곳, 하루마다 다시 생겨요.\n➡ 연구 천막: 유물의 연대를 재요.\n⬇ 선착장: 배를 타면 내 섬으로 돌아가요.")});
+  MINE.inter.push({rx:22*16,ry:25*16,rw:16,rh:16,label:()=>"안내판 읽기",act:()=>msg("⛏️ 채굴섬\n⬆ 채석장: 붉은 줄무늬 바위가 철광석이에요. 바위마다 하루 한 번 캘 수 있어요.\n⬆ 채석장 북쪽: 수정 동굴 입구로 들어가면 별빛 광석이 있어요(여러 번 두드려야 해요).\n⬅ 발굴터: 유물 지점 3곳, 하루마다 다시 생겨요.\n➡ 연구 천막: 유물의 연대를 재요.\n⬇ 선착장: 배를 타면 내 섬으로 돌아가요.")});
   add({k:"plz",sub:"boat",tx:24,ty:32,tw:2,th:1,sy:33*16},false);
   MINE.inter.push({rx:24*16,ry:32*16,rw:32,rh:16,label:()=>"⛵ 배 타고 내 섬으로 돌아가기",act:()=>askLeaveMine()});
   // 나무·바위·풀(장식)
   const scatter=(cnt,types,make,solid)=>{let n=0,tries=0;while(n<cnt&&tries<5000){tries++;const x=2+Math.floor(rnd()*(MIW-4)),y=2+Math.floor(rnd()*(MIH-4));if(used[idx(x,y)]||!types.includes(Tl[idx(x,y)]))continue;add(make(x,y,n),solid);n++}};
-  scatter(34,[T.GRASS],(x,y,i)=>({k:"tree",tx:x,ty:y,tw:1,th:1,sy:(y+1)*16,v:0,id:"mt"+i}),true);
-  scatter(22,[T.GRASS,T.SAND],(x,y)=>({k:"rock",tx:x,ty:y,tw:1,th:1,sy:(y+1)*16}),true);
-  scatter(90,[T.GRASS],(x,y)=>{const r=rnd();return{k:r<.65?"tuft":r<.85?"pflower":"bush",tx:x,ty:y,tw:1,th:1,sy:(y+1)*16-(r<.65?6:0),c:Math.floor(rnd()*4)}},false);
+  scatter(14,[T.GRASS],(x,y,i)=>({k:"tree",tx:x,ty:y,tw:1,th:1,sy:(y+1)*16,v:0,id:"mt"+i}),true);
+  scatter(30,[T.GRASS,T.SAND],(x,y)=>({k:"rock",tx:x,ty:y,tw:1,th:1,sy:(y+1)*16}),true);
+  scatter(12,[T.PLAZA],(x,y,i)=>({k:"mn",sub:"xtal",tx:x,ty:y,tw:1,th:1,sy:(y+1)*16,c:i%3}),true);   // 암반 위 수정 무더기
+  scatter(70,[T.GRASS],(x,y)=>{const r=rnd();return{k:r<.65?"tuft":r<.85?"pflower":"bush",tx:x,ty:y,tw:1,th:1,sy:(y+1)*16-(r<.65?6:0),c:Math.floor(rnd()*4)}},false);
   MINE.objs.sort((a,b)=>a.sy-b.sy);
 }
 function bakeMineGround(){
@@ -4110,16 +4115,25 @@ function mineRender(fr,dr){bakeMineGround();isleRender(fr,dr,MIW,MIH,mtile,MINE)
 function drawMineObj(o){
   const x=o.tx*16,y=o.ty*16,h=hh(o.tx,o.ty,63);
   if(o.sub==="cliff"){
-    const top=12+h%7;
+    const top=18+h%9;
     R(x,y-top,16,top+16,"#6f655a");R(x,y-top,16,6,"#a99d8a");R(x+1,y-top,13,2,"#cfc4b0");R(x,y-top+6,16,2,"#574e45");
     R(x+2+h%5,y-top+10,6,5,"#857a6c");R(x+8+h%4,y+3,5,6,"#7d7265");R(x+1,y+6,5,4,"#928675");R(x+(h>>>4)%12,y-top+9,1,9,"#4f463e");
     if(h%5===0){R(x+9,y+1,3,2,"#b5522f");R(x+11,y+3,2,1,"#d9784a")}
+    if(h%4===1){const c=["#58a6ff","#a874ff","#44dcc8"][h%3];R(x+3,y-top-6,3,7,c);R(x+4,y-top-9,1,3,"#e8f4ff");R(x+7,y-top-3,3,4,c)}
     R(x,y+14,16,2,"#4f463e");R(x,y+16,16,2,"rgba(0,0,0,.18)");
   }else if(o.sub==="cave"){
-    R(x-4,y-22,56,38,"#6f655a");R(x-4,y-22,56,7,"#a99d8a");R(x-1,y-21,50,2,"#cfc4b0");
-    R(x+10,y-8,28,24,"#2a2434");R(x+13,y-12,22,4,"#2a2434");R(x+18,y-14,12,2,"#2a2434");
-    R(x+14,y+2,2,8,"#7ac8ff");R(x+32,y-4,2,7,"#a99cff");R(x+22,y+6,2,4,"#a99cff");R(x+8,y-8,2,24,"#4f463e");R(x+38,y-8,2,24,"#4f463e");
-    R(x-4,y+16,56,2,"rgba(0,0,0,.18)");labels.push([x+24,y-22,"수정 동굴"]);
+    R(x-8,y-30,64,46,"#6f655a");R(x-8,y-30,64,8,"#a99d8a");R(x-5,y-29,58,2,"#cfc4b0");
+    R(x+6,y-14,36,30,"#120d20");R(x+9,y-18,30,4,"#120d20");R(x+14,y-21,20,3,"#120d20");
+    R(x+2,y-18,5,34,"#8a5a34");R(x+41,y-18,5,34,"#8a5a34");R(x,y-22,48,6,"#b98a5c");R(x,y-17,48,2,"#5b3e26");
+    for(let i=0;i<5;i++){R(x+7+i,y-15+i*2,1,2,"#7a4e2c");R(x+40-i,y-15+i*2,1,2,"#7a4e2c")}
+    R(x+10,y+4,28,2,"#6a4a2c");R(x+12,y+6,24,10,"#3a2c4c");
+    R(x+16,y+1,2,8,"#7ac8ff");R(x+31,y-4,2,7,"#a99cff");R(x+24,y+6,2,4,"#a99cff");R(x+20,y-8,1,5,"#58a6ff");
+    {const f=Math.floor(time*3)%2;for(const lx of[x+11,x+36]){R(lx,y-14,1,4,"#3e434b");R(lx-2,y-10,5,5,"#ffe39a");R(lx-1,y-9+f,3,3,"#ffb840")}}
+    R(x-8,y+16,64,2,"rgba(0,0,0,.18)");labels.push([x+24,y-30,"수정 동굴"]);
+  }else if(o.sub==="xtal"){
+    const c=["#58a6ff","#a874ff","#44dcc8"][o.c%3];R(x+1,y+11,14,4,"#4d4368");
+    R(x+3,y+3,4,9,c);R(x+4,y+1,2,3,"#e8f4ff");R(x+8,y+5,4,7,c);R(x+9,y+3,2,3,"#e8f4ff");R(x+1,y+8,3,5,c);
+    if(Math.floor(time*1.5+h)%4===0)R(x+5+h%6,y+2,1,1,"#fff");
   }else if(o.sub==="post"){
     R(x+6,y+3,4,11,"#8a5a34");R(x+6,y+3,4,2,"#d4a066");R(x+7,y+6,2,2,"#e86a6a");R(x+5,y+13,6,2,"rgba(0,0,0,.2)");
     if(o.name)labels.push([x+56,y-8,o.name]);
@@ -4237,6 +4251,177 @@ function enterMine(){
 }
 async function askLeaveMine(){if(await ask("","배를 타고 내 섬으로 돌아갈까요?",["돌아간다","더 캔다"])===0)leaveMine()}
 function leaveMine(){fadeTo(()=>{scene="out";P.x=lastOut[0];P.y=lastOut[1];P.dir=3;camSnap();save()})}
+
+// ================= 수정 동굴(채굴섬 안쪽) =================
+// 채굴섬 북쪽 절벽의 동굴 입구로 들어가는 장면. 왼쪽은 광산 갱도·야영지, 가운데는 다리와 폭포, 오른쪽은 고대 유적이다.
+// 별빛 광석 바위 3곳(번호 mine_star0~2)과 철광석 4곳(mine_ore8~11)이 있고 S.nodes 로 하루마다 다시 생긴다. 유적 문은 이번엔 장식이다.
+const CVW=46,CVH=32;
+const CAVE={built:false,tiles:new Uint8Array(CVW*CVH),solid:new Uint8Array(CVW*CVH),objs:[],inter:[],ground:null,gsp:null,spawn:[9*16+8,26*16+8]};
+const CAVE_STAR=[[5,8],[16,8],[14,24]],CAVE_ORE=[[7,13],[14,10],[6,26],[12,27]];
+const CV_PAL=[["#58a6ff","#2a5fc4","#d2f0ff"],["#a874ff","#6238c8","#eadcff"],["#44dcc8","#1f9890","#d4fff6"]];
+const ctile=(x,y)=>x<0||y<0||x>=CVW||y>=CVH?0:CAVE.tiles[y*CVW+x];
+const cpool=(x,y)=>x>=13&&x<=31&&y>=21&&y<=31;   // 파랗게 빛나는 물웅덩이(허공 칸 중)
+function blockedCave(tx,ty){return tx<0||ty<0||tx>=CVW||ty>=CVH||!landT(CAVE.tiles[ty*CVW+tx])||!!CAVE.solid[ty*CVW+tx]}
+function buildCaveOnce(){
+  if(CAVE.built)return;CAVE.built=true;
+  const Tl=CAVE.tiles,idx=(x,y)=>y*CVW+x,rect=(x1,y1,x2,y2,t)=>{for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++)Tl[idx(x,y)]=t};
+  rect(4,21,15,28,T.PLAZA);      // 야영지(입구)
+  rect(4,6,17,14,T.PLAZA);       // 갱도 턱
+  rect(9,15,11,20,T.PLAZA);      // 사다리 길
+  rect(12,16,17,20,T.PLAZA);     // 다리 앞 쉼터
+  rect(18,17,25,18,T.DECK);      // 다리
+  rect(26,6,43,24,T.PLAZA);      // 유적 광장
+  rect(30,4,40,5,T.PLAZA);       // 문 앞 마당
+  rect(7,6,7,11,T.PATH);rect(8,11,16,11,T.PATH);   // 광차 철길
+  for(const[x,y]of[[4,6],[17,6],[4,28],[15,28],[26,6],[43,6],[26,24],[43,24],[4,21],[30,4],[40,4]])Tl[idx(x,y)]=0;
+  const add=(o,solid=true)=>{CAVE.objs.push(o);if(solid)for(let j=0;j<o.th;j++)for(let i=0;i<o.tw;i++)CAVE.solid[idx(o.tx+i,o.ty+j)]=1};
+  const cv=(sub,tx,ty,tw,th,extra={},solid=true)=>add({k:"cv",sub,tx,ty,tw,th,sy:(ty+th)*16,...extra},solid);
+  // 갱도 입구·기중기·광차
+  cv("frame",5,3,4,3,{},false);cv("gantry",13,5,2,3);cv("cart",14,11,2,1,{},false);
+  CAVE.objs[CAVE.objs.length-1].k="mn";CAVE.solid[idx(14,11)]=1;CAVE.solid[idx(15,11)]=1;
+  CAVE.inter.push({rx:14*16,ry:11*16,rw:32,rh:16,label:()=>"광석 수레 보기",act:()=>msg(`낡은 광석 수레다.\n지금 가진 철광석: ${have("ironore")}개`)});
+  // 수정 무더기(길을 막지 않는 곳)와 벽의 수정
+  for(const[x,y,w,h,c]of[[5,6,2,2,0],[16,6,2,2,1],[4,12,2,2,2],[15,12,2,2,0],[14,22,2,2,0],[31,22,2,2,1],[41,22,2,2,2],[27,7,2,2,2]])cv("xtal",x,y,w,h,{c});
+  for(const[x,y,w,h,c]of[[2,8,2,2,0],[1,13,2,2,1],[2,23,2,2,2],[10,3,2,2,0],[15,3,2,2,1],[24,3,2,2,2],[44,10,2,2,1],[44,19,2,2,0],[27,3,2,2,0]])cv("xtal",x,y,w,h,{c},false);
+  // 야영지
+  cv("tent",5,22,3,2);cv("crate",12,22,1,1);cv("crate",12,23,1,1);cv("barrel",13,22,1,1);
+  for(const[x,y]of[[6,6],[8,6],[12,9],[16,10],[17,16],[17,20],[9,16],[11,16],[5,26],[15,26]])cv("lantern",x,y,1,1);
+  // 난간
+  for(let x=4;x<=8;x++)cv("fence",x,14,1,1);for(let x=12;x<=16;x++)cv("fence",x,14,1,1);for(let x=5;x<=8;x++)cv("fence",x,21,1,1);
+  // 폭포(다리 아래)·출구
+  cv("falls",21,19,2,3,{},false);cv("exitarch",8,29,3,2,{},false);
+  CAVE.inter.push({rx:8*16,ry:28*16+8,rw:48,rh:24,label:()=>"🌤️ 동굴 밖으로 나가기",act:()=>leaveCave()});
+  // 고대 유적: 문과 기둥, 수호상, 화로, 계단, 제단, 불 켜진 아치
+  cv("door",34,0,5,4,{},false);cv("pillar",32,1,1,3,{},false);cv("pillar",40,1,1,3,{},false);
+  CAVE.inter.push({rx:34*16,ry:3*16,rw:80,rh:16,label:()=>"고대 유적의 문 살펴보기",act:()=>msg("고대 문자가 새겨진 문이다. 마름모 문양이 희미하게 빛난다.\n아직은 열리지 않는다.")});
+  cv("statue",29,7,2,3);cv("statue",41,7,2,3);cv("arch",27,11,3,2);cv("pillar",41,11,1,2);
+  for(const[x,y]of[[32,9],[38,9],[31,19],[36,19]])cv("brazier",x,y,1,1);
+  cv("stairs",26,21,4,3,{},false);cv("archfire",38,20,5,4);cv("altar",34,21,2,2);
+  CAVE.inter.push({rx:34*16,ry:21*16,rw:32,rh:32,label:()=>"빛나는 상자 살펴보기",act:()=>msg("황금빛으로 빛나는 상자다.\n고대 문자가 새겨져 있어 지금은 열 수 없다.")});
+  for(const[x,y]of[[30,14],[41,16],[28,13],[40,22]])cv("rubble",x,y,1,1);
+  // 별빛 광석 바위와 철광석
+  CAVE_STAR.forEach(([x,y],i)=>{
+    const n={id:"mine_star"+i,kind:"crystal",tx:x,ty:y,item:"starore",max:1};
+    add({k:"node",n,tx:x,ty:y,tw:1,th:1,sy:(y+1)*16});
+    CAVE.inter.push({rx:x*16,ry:y*16,rw:16,rh:16,label:()=>(S.nodes[n.id]||0)>=n.max?"빈 수정 바위 (내일 다시)":`✨ 별빛 광석 캐기 (${MINE.hits[n.id]||0}/${CRYSTAL_HITS})`,act:()=>mineCrystal(n)})});
+  CAVE_ORE.forEach(([x,y],i)=>{
+    const n={id:"mine_ore"+(8+i),kind:"ore",tx:x,ty:y,item:"ironore",max:1};
+    add({k:"node",n,tx:x,ty:y,tw:1,th:1,sy:(y+1)*16});
+    CAVE.inter.push({rx:x*16,ry:y*16,rw:16,rh:16,label:()=>(S.nodes[n.id]||0)>=n.max?"빈 광맥 (내일 다시)":"⛏️ 철광석 캐기",act:()=>mineOre(n)})});
+  CAVE.objs.sort((a,b)=>a.sy-b.sy);
+}
+function bakeCaveGround(){
+  if(CAVE.ground&&CAVE.gsp===SPR.ok)return;
+  const c=document.createElement("canvas");c.width=CVW*16;c.height=CVH*16;const x=c.getContext("2d");
+  const R_=(col,a,b,w,h)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
+  for(let ty=0;ty<CVH;ty++)for(let tx=0;tx<CVW;tx++){
+    const t=ctile(tx,ty),h=hh(tx,ty,66),X=tx*16,Y=ty*16;
+    if(t===0){if(!cpool(tx,ty)){R_(["#1a1430","#181229","#1d1733"][h%3],X,Y,16,16);if(h%5===0)R_("#261e42",X+h%12,Y+(h>>>3)%12,3,2)}continue}
+    if(t===T.PLAZA){
+      R_(["#7a6f93","#74698c","#807598","#6e6384"][h%4],X,Y,16,16);R_("#62587a",X,Y+15,16,1);R_("#62587a",X+15,Y,1,16);R_("#8d83a6",X,Y,16,1);
+      if(h%3===0)R_("#6a5f82",X+3+h%8,Y+4+(h>>>4)%7,3,2);if(h%7===1)R_("#5d7a45",X+2+h%9,Y+11,4,2);if(h%11===2)R_("#a094b8",X+8,Y+6,2,1);
+    }else if(t===T.PATH){
+      R_(["#8a6648","#835f43","#8f6c4c"][h%3],X,Y,16,16);
+      const hz=ctile(tx-1,ty)===T.PATH||ctile(tx+1,ty)===T.PATH;
+      if(hz){for(let k=0;k<16;k+=5)R_("#5b3e26",X+k+1,Y+2,2,12);R_("#5a606b",X,Y+4,16,2);R_("#aab0ba",X,Y+4,16,1);R_("#5a606b",X,Y+10,16,2);R_("#aab0ba",X,Y+10,16,1)}
+      else{for(let k=0;k<16;k+=5)R_("#5b3e26",X+2,Y+k+1,12,2);R_("#5a606b",X+4,Y,2,16);R_("#aab0ba",X+4,Y,1,16);R_("#5a606b",X+10,Y,2,16);R_("#aab0ba",X+10,Y,1,16)}
+    }else if(t===T.DECK){
+      R_("#a47a50",X,Y,16,16);for(let k=3;k<16;k+=4)R_("#7d5a38",X,Y+k,16,1);R_("#b98a5c",X,Y,16,1);if(h%4===0)R_("#7d5a38",X+3+h%8,Y+1,1,3);
+      if(!landT(ctile(tx,ty-1))){R_("#5b3e26",X,Y-3,16,3);R_("#b98a5c",X,Y-3,16,1);R_("#5b3e26",X+(tx&1?2:11),Y-8,3,8);R_("#b98a5c",X+(tx&1?2:11),Y-8,3,1)}
+      if(!landT(ctile(tx,ty+1))){R_("#5b3e26",X,Y+13,16,3);R_("#b98a5c",X,Y+13,16,1);R_("#5b3e26",X+(tx&1?11:2),Y+8,3,8)}
+    }
+  }
+  // 절벽면: 땅 아래가 허공이면 보라색 바위벽이 아래로 내려간다
+  for(let ty=0;ty<CVH;ty++)for(let tx=0;tx<CVW;tx++){
+    const t=ctile(tx,ty);if(!landT(t)||t===T.DECK||landT(ctile(tx,ty+1)))continue;
+    const h=hh(tx,ty,67),X=tx*16,Y=ty*16+16;
+    R_("#54496e",X,Y,16,3);R_("#463c60",X,Y+3,16,3);R_("#383050",X,Y+6,16,3);R_("#2a223f",X,Y+9,16,4);R_("#1d1733",X,Y+13,16,3);
+    R_("#2a223f",X+h%14,Y+1,1,9);R_("#62587a",X+(h>>>4)%12,Y,3,1);if(h%4===0)R_("#5d7a45",X+h%11,Y,4,2);
+  }
+  // 유적 광장 바닥의 룬 원(밝기는 매 프레임 따로 그린다)
+  {const cx=568,cy=232;x.strokeStyle="#d89a40";x.lineWidth=2;x.beginPath();x.arc(cx,cy,44,0,7);x.stroke();x.lineWidth=1;x.beginPath();x.arc(cx,cy,34,0,7);x.stroke();
+    x.strokeStyle="#a06e2c";x.beginPath();x.moveTo(cx,cy-34);x.lineTo(cx+34,cy);x.lineTo(cx,cy+34);x.lineTo(cx-34,cy);x.closePath();x.stroke();
+    for(let i=0;i<8;i++){const a=i*Math.PI/4;R_("#f0b858",Math.round(cx+Math.cos(a)*39)-1,Math.round(cy+Math.sin(a)*39)-1,3,3)}R_("#f0b858",cx-2,cy-2,5,5)}
+  CAVE.ground=c;CAVE.gsp=SPR.ok;
+}
+function caveRender(fr,dr){
+  bakeCaveGround();
+  const gx=clamp(Math.round(cam.x),0,CVW*16-VW),gy=clamp(Math.round(cam.y),0,CVH*16-VH),SE=TILE.sea;
+  const x0=Math.max(0,gx>>4),x1=Math.min(CVW-1,(gx+VW)>>4),y0=Math.max(0,gy>>4),y1=Math.min(CVH-1,(gy+VH)>>4);
+  g.fillStyle="#120d22";g.fillRect(0,0,VW,VH);
+  for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
+    if(ctile(tx,ty)!==0||!cpool(tx,ty))continue;
+    const v=SE[(tx*7+ty*13)%SE.length],X=tx*16-gx,Y=ty*16-gy;g.drawImage(v[fr%v.length],X,Y);
+    g.fillStyle="rgba(38,16,110,.55)";g.fillRect(X,Y,16,16);
+    if((fr+tx*3+ty)%6===0){g.fillStyle="rgba(190,225,255,.7)";g.fillRect(X+(tx*5)%12,Y+(ty*3)%12,3,1)}
+  }
+  g.drawImage(CAVE.ground,gx,gy,VW,VH,0,0,VW,VH);
+  {const a=.2+.16*Math.sin(time*2.2),cx=568-gx,cy=232-gy;g.globalAlpha=a;g.strokeStyle="#ffcf70";g.lineWidth=2;g.beginPath();g.arc(cx,cy,44,0,7);g.stroke();g.beginPath();g.arc(cx,cy,34,0,7);g.stroke();g.globalAlpha=1}
+  for(const o of CAVE.objs){const px=o.tx*16,py=o.ty*16;if(px+o.tw*16+24<cam.x||px-24>cam.x+VW||py+o.th*16+16<cam.y||py-40>cam.y+VH)continue;dr.push([o.sy,()=>drawObj(o,fr)])}
+  dr.push([99999,()=>{const gr=g.createRadialGradient(VW/2,VH/2,VH*.28,VW/2,VH/2,VW*.62);gr.addColorStop(0,"rgba(10,6,24,0)");gr.addColorStop(1,"rgba(10,6,24,.6)");g.fillStyle=gr;g.fillRect(0,0,VW,VH)}]);
+}
+function cvSpike(x,y,w,h,p){for(let r=0;r<h;r++){const ww=Math.max(1,Math.round(1+(w-1)*r/h)),sx=x+((w-ww)>>1);R(sx,y+r,ww,1,p[1]);R(sx,y+r,Math.ceil(ww/2),1,p[0])}R(x+(w>>1),y+3,1,Math.max(1,h-6),p[2])}
+function cvGlow(cx,cy,r,col){g.fillStyle=col;g.beginPath();g.arc(Math.round(cx-cam.x),Math.round(cy-cam.y),r,0,7);g.fill()}
+function drawCaveObj(o){
+  const x=o.tx*16,y=o.ty*16,W=o.tw*16,H=o.th*16,h=hh(o.tx,o.ty,64),fl=Math.floor(time*8+h)%3,pulse=.5+.5*Math.sin(time*2+h);
+  switch(o.sub){
+  case"xtal":{const p=CV_PAL[o.c%3];R(x+2,y+H-6,W-4,6,"#3a3254");R(x+4,y+H-8,W-8,3,"#4d4368");
+    const sp=[];for(let i=0;i<5;i++)sp.push([x+3+((i*11+h)%Math.max(1,W-9)),10+((i*7+h)%Math.max(1,H-14)),4+(i%2)*2]);sp.sort((a,b)=>a[1]-b[1]);
+    for(const[sx,sh,sw]of sp)cvSpike(sx,y+H-5-sh,sw,sh,p);R(x,y+H-3,W,4,"rgba(120,150,255,.18)");
+    if(Math.floor(time*1.5+h)%4===0)R(x+4+h%(W-8),y+H-14-h%8,1,1,"#fff");break}
+  case"frame":{R(x,y+2,W,H-2,"#40375a");R(x,y,W,6,"#54496e");R(x+10,y+12,44,H-12,"#0f0a1c");R(x+14,y+9,36,4,"#0f0a1c");
+    for(let i=0;i<7;i++)R(x+12+i*6,y+H-14+i%2,3,2,"#1d1733");
+    R(x+8,y+8,6,H-8,"#8a5a34");R(x+50,y+8,6,H-8,"#8a5a34");R(x+8,y+8,2,H-8,"#b98a5c");R(x+50,y+8,2,H-8,"#b98a5c");
+    R(x+4,y+4,56,7,"#b98a5c");R(x+4,y+9,56,2,"#5b3e26");
+    for(let i=0;i<6;i++){R(x+14+i,y+12+i*2,1,2,"#7a4e2c");R(x+49-i,y+12+i*2,1,2,"#7a4e2c")}
+    cvGlow(x+16,y+20,9,"rgba(255,184,64,.18)");cvGlow(x+48,y+20,9,"rgba(255,184,64,.18)");
+    for(const lx of[x+16,x+48]){R(lx,y+11,1,5,"#3e434b");R(lx-2,y+16,5,6,"#ffe39a");R(lx-1,y+17+(fl>0?1:0),3,3,"#ffb840")}
+    labels.push([x+32,y-2,"옛 갱도"]);break}
+  case"gantry":{R(x+3,y+4,4,H-4,"#8a5a34");R(x+25,y+12,4,H-12,"#8a5a34");R(x+1,y+3,30,4,"#b98a5c");R(x+1,y+6,30,1,"#5b3e26");
+    R(x+9,y+7,1,14,"#2a2a30");R(x+19,y+7,1,18,"#2a2a30");R(x+5,y+21,10,8,"#b98a5c");R(x+5,y+21,10,2,"#d9b080");R(x+15,y+25,9,8,"#7a5636");
+    R(x+6,y+19,3,2,"#58a6ff");R(x+10,y+18,3,3,"#a874ff");R(x+2,y+H-3,28,3,"rgba(0,0,0,.25)");break}
+  case"tent":{R(x+1,y+H-3,W-2,4,"rgba(0,0,0,.25)");
+    for(let i=0;i<22;i++){const w=6+i*2;R(x+24-(w>>1),y-8+i,w,1,i%7<4?"#e9dcc0":"#d8c7a4")}
+    R(x+2,y+14,44,H-14,"#d8c7a4");R(x+2,y+14,44,2,"#b9a680");R(x+16,y+13,16,H-13,"#2a2236");R(x+14,y+13,3,H-13,"#f2e8d0");R(x+31,y+13,3,H-13,"#f2e8d0");
+    cvGlow(x+24,y+24,14,"rgba(255,184,64,.12)");R(x+23,y-14,2,7,"#6a4424");R(x+25,y-14,9,5,"#58a6ff");labels.push([x+24,y-16,"야영지"]);break}
+  case"crate":R(x+2,y+5,12,10,"#b98a5c");R(x+2,y+5,12,2,"#d9b080");R(x+2,y+9,12,1,"#7a5636");R(x+7,y+5,2,10,"#7a5636");R(x+2,y+15,12,1,"rgba(0,0,0,.25)");break;
+  case"barrel":R(x+3,y+3,10,12,"#8a5a34");R(x+3,y+6,10,1,"#4a3a2c");R(x+3,y+11,10,1,"#4a3a2c");R(x+4,y+3,2,12,"#b98a5c");R(x+3,y+15,10,1,"rgba(0,0,0,.25)");break;
+  case"lantern":cvGlow(x+8,y+3,10,"rgba(255,184,64,.16)");R(x+7,y+5,2,10,"#3e434b");R(x+4,y,8,2,"#3e434b");R(x+5,y+2,6,5,"#ffe39a");R(x+6,y+3+(fl>0?1:0),4,3,"#ffb840");R(x+5,y+15,6,1,"rgba(0,0,0,.25)");break;
+  case"fence":R(x,y+5,16,2,"#b98a5c");R(x,y+9,16,2,"#b98a5c");R(x,y+10,16,1,"#5b3e26");R(x+1,y+3,3,11,"#8a5a34");R(x+12,y+3,3,11,"#8a5a34");R(x+1,y+3,3,1,"#d9b080");R(x+12,y+3,3,1,"#d9b080");break;
+  case"falls":{R(x+2,y,W-4,H,"#2a2d60");for(let i=0;i<W-4;i+=3){const k=(fl*3+i)%12;R(x+2+i,y,2,H,i%6?"#6ec0ff":"#bfe6ff");R(x+2+i,y+k,1,6,"#fff")}R(x,y+H-4,W,6,"rgba(200,235,255,.55)");break}
+  case"exitarch":{R(x-4,y,W+8,H+2,"#54496e");R(x+6,y+8,W-12,H-8,"#e7f6ff");R(x+10,y+10,W-20,H-10,"#fff6d8");R(x+4,y,W-8,8,"#6d6285");R(x-4,y,W+8,3,"#8d83a6");
+    R(x+8,y+4,2,4,"#a874ff");R(x+W-12,y+3,3,5,"#58a6ff");labels.push([x+24,y-4,"동굴 밖으로"]);break}
+  case"door":{R(x,y+6,W,H-6,"#6d6285");R(x,y+6,W,5,"#8d83a6");R(x,y+H-3,W,3,"#4a4163");
+    R(x+14,y+14,52,H-14,"#2f2745");R(x+18,y+18,44,H-18,"#6a4a30");R(x+18,y+18,44,3,"#8a6240");R(x+39,y+18,2,H-18,"#4a321e");
+    const gl=.55+.4*pulse,gc=`rgba(255,184,64,${gl.toFixed(2)})`;
+    for(let i=0;i<9;i++){const w=1+(i<5?i*2:(8-i)*2);R(x+40-(w>>1),y+26+i,w,1,i===0||i===8?"#ffe39a":"#ffb840")}
+    R(x+36,y+35,8,1,"#ffe39a");for(let i=0;i<9;i++){const w=1+(i<5?i*2:(8-i)*2);R(x+40-(w>>1),y+36+i,w,1,i===8?"#ffe39a":"#ffb840")}
+    for(const sx of[x+4,x+70])for(let k=0;k<4;k++){R(sx,y+16+k*12,6,2,gc);R(sx+2,y+18+k*12,2,6,gc)}
+    cvGlow(x+40,y+36,26,"rgba(255,184,64,.10)");labels.push([x+40,y+8,"고대 유적의 문"]);break}
+  case"pillar":{R(x+2,y+4,12,H-4,"#8d83a6");R(x+2,y+4,4,H-4,"#a094b8");R(x+10,y+4,4,H-4,"#6d6285");R(x,y+H-4,16,4,"#6d6285");R(x,y,16,5,"#a094b8");
+    const gc=`rgba(255,184,64,${(.5+.4*pulse).toFixed(2)})`;for(let k=0;k<Math.floor(H/14);k++){R(x+7,y+12+k*13,2,6,gc);R(x+5,y+14+k*13,6,2,gc)}
+    R(x+1,y+H-6,5,3,"#5d7a45");R(x+3,y+8,2,5,"#5d7a45");break}
+  case"statue":{R(x+1,y+H-4,W-2,4,"rgba(0,0,0,.25)");R(x+2,y+H-12,28,10,"#6d6285");R(x+5,y+14,22,H-24,"#8d83a6");R(x+5,y+14,7,H-24,"#a094b8");R(x+8,y+3,16,13,"#8d83a6");R(x+8,y+3,16,3,"#a094b8");
+    const on=Math.floor(time*1.5+h)%5!==0;R(x+11,y+8,3,2,on?"#ffcf70":"#6d6285");R(x+18,y+8,3,2,on?"#ffcf70":"#6d6285");if(on)cvGlow(x+16,y+9,10,"rgba(255,184,64,.14)");
+    R(x+3,y+18,4,12,"#8d83a6");R(x+25,y+18,4,12,"#6d6285");R(x+6,y+H-14,3,3,"#5d7a45");break}
+  case"arch":{R(x+2,y+6,10,H-6,"#8d83a6");R(x+2,y+6,4,H-6,"#a094b8");R(x+34,y+10,10,H-10,"#8d83a6");R(x+12,y+4,22,8,"#a094b8");R(x+12,y+10,22,2,"#6d6285");R(x+3,y+H-5,8,3,"#5d7a45");R(x+36,y+14,3,3,"#5d7a45");break}
+  case"brazier":{R(x+3,y+8,10,8,"#8d83a6");R(x+3,y+8,10,2,"#a094b8");R(x+2,y+6,12,3,"#6d6285");cvGlow(x+8,y+4,13,`rgba(255,184,64,${(.12+.05*pulse).toFixed(2)})`);
+    const f=Math.floor(time*9+h)%3;R(x+5,y+1+f%2,6,6,"#ff8a2a");R(x+6,y-1+f,4,5,"#ffb840");R(x+7,y-2+f%2,2,3,"#ffe39a");break}
+  case"stairs":{for(let i=0;i<5;i++){R(x,y+i*9,W,9,i%2?"#7a6f93":"#8d83a6");R(x,y+i*9,W,2,"#a094b8");R(x,y+i*9+8,W,1,"#4a4163")}break}
+  case"altar":{R(x,y+10,W,H-10,"#6d6285");R(x,y+10,W,5,"#8d83a6");R(x+2,y+H-4,W-4,4,"#4a4163");
+    cvGlow(x+16,y+8,16,`rgba(255,205,110,${(.16+.08*pulse).toFixed(2)})`);R(x+6,y+2,20,10,"#d9a640");R(x+6,y+2,20,3,"#ffe39a");R(x+6,y+6,20,1,"#a06e2c");R(x+14,y+6,4,5,"#5b3e26");
+    for(let i=0;i<3;i++)R(x+8+i*7,y-4+((fl+i)%3),1,5,"rgba(255,235,160,.7)");break}
+  case"archfire":{R(x,y+8,W,H-8,"#6d6285");R(x,y+8,W,5,"#8d83a6");R(x+4,y+4,W-8,6,"#a094b8");R(x+14,y+18,52,H-18,"#22192e");
+    const f=Math.floor(time*8)%3;for(let i=0;i<7;i++){const fx=x+18+i*7,fh=12+((i*5+fl*3)%10);R(fx,y+H-fh,6,fh,i%2?"#ff8a2a":"#ffb840");R(fx+1,y+H-fh+4,3,fh-4,"#ffe39a")}
+    cvGlow(x+40,y+H-6,30,`rgba(255,160,60,${(.1+.04*pulse).toFixed(2)})`);
+    const gc=`rgba(255,184,64,${(.5+.4*pulse).toFixed(2)})`;for(const sx of[x+4,x+70]){R(sx,y+22,6,2,gc);R(sx+2,y+24,2,8,gc);R(sx,y+40,6,2,gc)}break}
+  case"rubble":R(x+2,y+8,6,6,"#6d6285");R(x+2,y+8,6,2,"#8d83a6");R(x+8,y+10,6,5,"#5a5072");R(x+5,y+4,5,5,"#8d83a6");R(x+4,y+15,10,1,"rgba(0,0,0,.25)");if(h%2)R(x+3,y+7,3,2,"#5d7a45");break;
+  }
+}
+function enterCave(){
+  fadeTo(()=>{buildCaveOnce();scene="cave";CUR=null;P.x=CAVE.spawn[0];P.y=CAVE.spawn[1];P.dir=3;camSnap();toast("✨ 수정 동굴 안이에요.\n반짝이는 바위에서 별빛 광석을 캐 보세요. (E)",4200);save()});
+}
+function leaveCave(){fadeTo(()=>{scene="mine";P.x=25*16+8;P.y=9*16+6;P.dir=0;camSnap();save()})}
 
 // ================= 얼음섬 =================
 // 선착장에서 배로 오가는 바깥 장면. 입구의 눈더미는 제설제로 한 번 녹이면 계속 열려 있다(S.flags.iceOpen).
