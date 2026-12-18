@@ -1972,6 +1972,7 @@ function render3dIsland(){
     // 위험할 때의 붉은 테두리와 단계 전환 섬광(2D 의 plazaRaidFx 와 같은 조건)
     if(NET.raid&&NET.ok&&actRaid(NET.raid)&&RD.danger>.55){const a=(RD.danger-.55)/.45*.28*(REDUCE?.6:.5+.5*Math.sin(time*4));for(let i=0;i<4;i++){const b=i*15;ctx.fillStyle=`rgba(255,40,30,${(a*(1-i*.22)).toFixed(3)})`;ctx.fillRect(0,b,960,15);ctx.fillRect(0,585-b,960,15);ctx.fillRect(b,0,15,600);ctx.fillRect(945-b,0,15,600)}}
     if(RD.flash>0&&!REDUCE){const f=RD.flash/.9,c={p1:"120,210,240",p2:"255,150,70",p3:"180,140,255",won:"150,240,160",lost:"90,90,100"}[RD.flashSt]||"255,255,255";ctx.fillStyle=`rgba(${c},${(f*f*.35).toFixed(3)})`;ctx.fillRect(0,0,960,600)}
+    drawClearText(ctx,960,600);
   }
   if(target&&!busy()&&!(scene==="plaza"&&BT.on&&BT.raidMode&&BT.combat)){const t=target,open=isOpen(scene),[sx,sy]=VIEW3D.project(t.rx+t.rw/2,t.ry+(open?t.rh/2:t.rh),t.rh>32?3.9:1.9);drawPrompt(sx,sy,t)}
   for(const f of floaters){const[sx,sy]=VIEW3D.project(f.x,f.y+26,2+f.a);ctx.globalAlpha=1-f.a;name(sx,sy,f.t,"#fff7d6");ctx.globalAlpha=1}
@@ -3191,7 +3192,7 @@ const raidTimeLimit=(r,st=r&&r.st)=>{const d=raidDifficulty(r);return st==="p1"?
 // deadAfter/ghostAfter 는 시험할 때 줄여 쓸 수 있도록 값으로 둔다.
 // danger: 연출용 위험도(0~1, 부드럽게 따라감), flash: 단계 전환 섬광의 남은 시간(초), flashSt: 전환된 단계
 // stab: 2단계 '안정화 진행도'(초): 판정자가 계산해 서버(stab)에 적어 두고 판정자가 바뀌어도 이어진다. msgT: 3단계 안내 문구를 마지막으로 본 시각.
-const RD={acc:0,sig:"",last:"",meter:0,done:0,liveFn:null,add:{u:0,a:0},v3:{n2:0,o2:0,he:0},dead:0,ghost:{},drv:false,deadAfter:60,ghostAfter:30,rr:0,danger:0,flash:0,flashSt:"",stab:0,msgT:0};
+const RD={acc:0,sig:"",last:"",meter:0,done:0,liveFn:null,add:{u:0,a:0},v3:{n2:0,o2:0,he:0},dead:0,ghost:{},drv:false,deadAfter:60,ghostAfter:30,rr:0,danger:0,flash:0,flashSt:"",clearT:0,stab:0,msgT:0};
 const GOAL_P=P0*(1-GOAL_X);
 const rMem=r=>Object.keys((r&&r.mem)||{});
 // 참가자 이름: 서버 값이므로 길이를 자르고 HTML 을 이스케이프해서 돌려준다(없으면 "?").
@@ -3257,6 +3258,16 @@ function p3Props(r){const o={},pr=(r.p3&&r.p3.prop)||{};for(const u in pr){const
 function p3Sig(r){const p=p3Props(r);return Object.keys(p).sort().map(k=>`${k}:${p[k].n2},${p[k].o2},${p[k].he}`).join("|")}
 function p3Totals(r){const u=use3(r),p=p3Props(r),proj={n2:u.n2,o2:u.o2,he:u.he};for(const k in p)for(const g_ of G3)proj[g_]+=p[k][g_];return{use:u,proj}}
 
+// 클리어 문구: 화면 가운데에서 크게 튀어나왔다가 사라진다(연출 전용). c: 그릴 2D 컨텍스트, w/h: 화면 크기
+function drawClearText(c,w,h){
+  if(!(RD.clearT>0))return;
+  const e=3.4-RD.clearT,s=e<.35?.4+.6*(e/.35)+.25*Math.sin(Math.PI*e/.35):1,a=Math.min(1,RD.clearT/.6,e/.12);
+  c.save();c.globalAlpha=Math.max(0,a);c.translate(w/2,h*.2);c.scale(s,s);c.textAlign="center";c.textBaseline="middle";
+  const fs=Math.round(h*.13);c.font=`bold ${fs}px ${FONT}`;c.lineJoin="round";c.lineWidth=Math.round(fs*.16);c.strokeStyle="rgba(90,40,10,.95)";c.fillStyle="#ffe27a";
+  c.strokeText("🎉 CLEAR!",0,0);c.fillText("🎉 CLEAR!",0,0);
+  c.font=`bold ${Math.round(fs*.32)}px ${FONT}`;c.lineWidth=Math.round(fs*.08);c.fillStyle="#fff7d6";c.strokeText("솥의 정령이 진정됐어요",0,fs*.78);c.fillText("솥의 정령이 진정됐어요",0,fs*.78);
+  c.restore();
+}
 // ----- 연출 전용: 위험도·증기 색·경고 효과 (게임 판정과 서버 데이터는 읽기만 한다) -----
 // 위험도는 이미 계산해 두는 값(증기 압력, 과열 누적, 외부 압력, 남은 시간)에서 정한다. 모든 참가자·구경꾼이 같은 값을 본다.
 const REDUCE=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);   // 움직임 줄이기 설정이면 흔들림·섬광을 줄인다
@@ -3276,6 +3287,7 @@ function raidDanger(){
 function raidFxUpdate(dt){
   RD.danger+=(raidDanger()-RD.danger)*Math.min(1,dt*3);
   if(RD.flash>0)RD.flash=Math.max(0,RD.flash-dt);
+  if(RD.clearT>0)RD.clearT=Math.max(0,RD.clearT-dt);
 }
 // 화면 위 효과(낮밤 색조 위에 얹는다): 솥 주변 빛, 위험할 때 붉은 테두리, 단계 전환 섬광
 function plazaRaidFx(){
@@ -3297,6 +3309,7 @@ function plazaRaidFx(){
     const f=RD.flash/.9,c={p1:"120,210,240",p2:"255,150,70",p3:"180,140,255",won:"150,240,160",lost:"90,90,100"}[RD.flashSt]||"255,255,255";
     g.fillStyle=`rgba(${c},${(f*f*.35).toFixed(3)})`;g.fillRect(0,0,VW,VH);
   }
+  drawClearText(g,VW,VH);
   // 클리어 폭죽(2D): 솥이 진정되면 한동안 색색 폭죽이 터진다
   {const FW=RD.fx2||(RD.fx2={b:[],n:0,t:0,last:t}),dt_=Math.min(.1,Math.max(0,t-FW.last));FW.last=t;
     if(st==="won"){FW.t+=dt_;if(FW.t<(REDUCE?6:13)){FW.n-=dt_;if(FW.n<=0){FW.n=REDUCE?1.2:.45+Math.random()*.4;FW.b.push({x:gx+(Math.random()-.5)*170,y:gy-34-Math.random()*40,a:0,c:["#ffd84a","#ff7a7a","#7ad8ff","#9dffa0","#c9a0ff","#ffb060"][Math.random()*6|0]})}}}else{FW.t=0;FW.n=.3}
@@ -3426,7 +3439,7 @@ function raidTick(dt){
   raidCleanup(r,live,step);
   if(key!==RD.last){
     // 단계가 바뀌는 순간을 지켜본 경우(처음 들어와서 보는 것이 아닐 때) 섬광과 안내 문구를 보여 준다. 참가자·구경꾼 모두 같다.
-    if(RD.last&&RAID_BANNER[r.st]){RD.flash=.9;RD.flashSt=r.st;toast(RAID_BANNER[r.st],3200)}
+    if(RD.last&&RAID_BANNER[r.st]){RD.flash=.9;RD.flashSt=r.st;if(r.st==="won")RD.clearT=3.4;toast(RAID_BANNER[r.st],3200)}
     RD.last=key;RD.meter=0;RD.stab=0;RD.drv=false;RD.msgT=(r.p3&&r.p3.msg&&r.p3.msg.t)||0;raidOnState(r);
   }
   if(actRaid(r)&&!r.phase&&e<0)return;   // 이전 버전 레이드 데이터와의 호환
