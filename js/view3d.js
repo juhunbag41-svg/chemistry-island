@@ -569,6 +569,19 @@ function buildMine3(){
   }
   for(const k of["tree","rock","bush","tuft"])instances(protos[k],ls[k],mineScene);
   ls.fl.forEach((l,i)=>instances(protos.fl[i],l,mineScene));
+  // 동굴 앞 광차 철길, 나무 상자·통, 광석 더미, 광장 가장자리 등불
+  {const g=group(0,0,0,still);
+    for(let z=8.3;z<15.5;z+=.5)part(g,BOX,"#6a4a2c",[25.5,.04,z],[1.15,.05,.16],false);
+    for(const dx of[-.38,.38])part(g,BOX,"#8a8f98",[25.5+dx,.1,11.9],[.06,.05,7.4],false);
+    part(g,BOX,"#c8b08a",[25.5,.07,15.7],[1.4,.1,.12],false);
+    const crate=(x,z,r,sc=1)=>{const c=group(x,0,z,still);c.rotation.y=r;part(c,BOX,"#b98a5c",[0,.22*sc,0],[.46*sc,.44*sc,.46*sc]);part(c,BOX,"#7a5636",[0,.22*sc,0],[.5*sc,.06*sc,.5*sc]);part(c,BOX,"#7a5636",[0,.22*sc,0],[.06*sc,.46*sc,.5*sc])};
+    crate(22.4,8.7,.3);crate(23.05,8.55,-.2,.8);crate(22.7,9.2,.6,.7);crate(29.2,8.7,-.4);
+    const barrel=(x,z)=>{const b=group(x,0,z,still);part(b,CYL,"#8a5a34",[0,.3,0],[.22,.6,.22]);part(b,CYL,"#4a3a2c",[0,.18,0],[.235,.05,.235]);part(b,CYL,"#4a3a2c",[0,.44,0],[.235,.05,.235])};
+    barrel(28.5,8.9);barrel(29.8,9.2);
+    for(const[x,z,c]of[[21.2,9.4,"#9a7a62"],[30.6,9.6,"#8d8278"],[20.4,12.2,"#a59a8e"]]){const p=group(x,0,z,still);for(let i=0;i<5;i++)part(p,ROCK,c,[(i%3-1)*.16,.1+(i>2?.14:0),(i%2)*.14-.07],[.2,.16,.2]);part(p,ROCK,"#d9784a",[.04,.26,.02],[.08,.06,.06])}
+    // 광장 가장자리 등불 기둥
+    for(const[x,z]of[[18.6,13.4],[32.4,13.4],[18.6,18.4],[32.4,18.4]]){const l=group(x,0,z,still);part(l,CYL,"#4a4a50",[0,.55,0],[.04,1.1,.04]);part(l,BOX,"#4a4a50",[0,1.12,0],[.2,.05,.2]);part(l,SPH,lampMat,[0,1.0,0],[.11,.14,.11],false)}
+  }
   bake(still,mineScene);
   // 절벽 위 발광 수정 무더기
   {const cg=new THREE.Group(),oct=new THREE.OctahedronGeometry(1);let n=0;
