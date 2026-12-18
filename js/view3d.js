@@ -787,7 +787,7 @@ function light(sc,h,s){const c=dayTint(),k=[c[0]/255,c[1]/255,c[2]/255];h.color.
   const dim=(k[0]+k[1]+k[2])/3;h.intensity=.55+dim*.95;s.intensity=Math.max(.35,(dim-.35)*3.2);if(sc.background.isColor){sc.background.setRGB(.38*k[0],.72*k[1],k[2]);sc.fog.color.copy(sc.background)}}
 let lookY=0,iceY=0;   // 얼음섬의 계단식 지형: 캐릭터와 카메라가 계단 높이를 따라 부드럽게 오르내린다
 function follow(dt,s){
-  const fight=fighting(),goal=fight?0:view.goal,turnBy=Math.atan2(Math.sin(goal-view.yaw),Math.cos(goal-view.yaw));{const ease=turnBy*Math.min(1,dt*(fight?6:1.4)),cap=fight?9:.6*dt;view.yaw+=fight?ease:Math.max(-cap,Math.min(cap,ease))}   // 따라가기: 천천히, 초당 약 34도까지만 돈다
+  const fight=fighting(),goal=fight?0:view.goal,turnBy=Math.atan2(Math.sin(goal-view.yaw),Math.cos(goal-view.yaw));{const ease=turnBy*Math.min(1,dt*(fight?6:3)),cap=fight?9:1.4*dt;view.yaw+=fight?ease:Math.max(-cap,Math.min(cap,ease))}   // 따라가기: 천천히, 초당 약 80도까지만 돈다
   war=snap?+fight:war+((+fight)-war)*Math.min(1,dt*4);
   // 전투 시점: 더 위에서 내려다보고, 골렘 쪽으로 화면을 조금 당겨 날아오는 공격이 보이게 한다
   const gx=clamp((BT_GOLEM[0]-P.x)/16*.25,-2.5,2.5)*war,gz=clamp((BT_GOLEM[1]-P.y)/16*.45,-3.4,2.2)*war,back=12.4-.2*war,up=9.6+3.8*war;
