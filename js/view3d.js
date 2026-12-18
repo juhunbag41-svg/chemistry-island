@@ -286,11 +286,21 @@ function animate(c,wx,wy,dir,moving,dt,t,face){
   c.legs[0].rotation.x=s*.8;c.legs[1].rotation.x=-s*.8;c.arms[0].rotation.x=-s*.7;c.arms[1].rotation.x=s*.7;c.body.position.y=moving?Math.abs(s)*.06:Math.sin(t*2)*.012}
 
 // ---------- 섬에 내려놓은 장식 ----------
+const markGroup=group();let markKey="",markPools=[];
+// 레이드 클리어 뒤 광장 입구 근처에 켜지는 승리 등불(index.html 의 clearMarks 가 자리를 정한다)
+function syncMarks(){const ms=clearMarks(),k=ms.map(m=>m.tx+"_"+m.ty).join("|");if(k===markKey)return;markKey=k;markGroup.clear();markPools=[];
+  for(const m of ms){const g=group(m.tx+.5,0,m.ty+.5,markGroup);
+    part(g,CYL,"#3a3f52",[0,.7,0],[.07,1.4,.07]);part(g,CYL,"#b87333",[0,1.42,0],[.22,.05,.22]);
+    part(g,BOX,lampMat,[0,1.2,0],[.26,.3,.26],false);part(g,BOX,"#46e6d6",[.2,1.32,0],[.28,.12,.02],false);
+    const pool=new THREE.Mesh(new THREE.CircleGeometry(1.9,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:"#ffb860",transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));pool.position.y=.04;pool.visible=false;g.add(pool);markPools.push(pool)}}   // 밤에는 등이 밝아지고 바닥에 따뜻한 빛 웅덩이가 생긴다
 const decoGroup=group();let decoKey="";
 function syncDeco(){const k=S.placed.map(p=>p.id+p.tx+"_"+p.ty).join("|");if(k===decoKey)return;decoKey=k;decoGroup.clear();
   for(const p of S.placed){const g=group(p.tx+.5,0,p.ty+.5,decoGroup);
     if(p.id==="pot"){part(g,new THREE.CylinderGeometry(.28,.2,.35,12),"#c0603a",[0,.18,0]);part(g,BALL,"#4fb040",[0,.52,0],[.24,.22,.24]);part(g,SPH,"#ff7aa8",[.08,.74,.1],[.09,.09,.09])}
     else if(p.id==="bench"){part(g,BOX,"#c08850",[0,.32,.05],[.9,.1,.45]);part(g,BOX,"#d9a56a",[0,.66,-.18],[.9,.35,.08]);for(const x of[-.35,.35])part(g,BOX,"#6a4424",[x,.14,.05],[.08,.28,.38])}
+    else if(p.id==="steamlamp"){part(g,CYL,"#b87333",[0,.12,0],[.34,.24,.34]);part(g,CYL,"#d89050",[0,.7,0],[.09,1.1,.09]);part(g,SPH,M("#46e6d6",{emissive:"#1f9a90"}),[0,1.32,0],[.2,.2,.2],false);for(let i=0;i<3;i++)part(g,SPH,M("#c8fff6",{transparent:true,opacity:.55-i*.12}),[.06*i,1.55+i*.2,0],[.13+i*.05,.13+i*.05,.13+i*.05],false)}
+    else if(p.id==="gaugepost"){part(g,CYL,"#b87333",[0,.4,0],[.1,.8,.1]);part(g,BOX,"#8a8e96",[0,.05,0],[.5,.1,.5]);const d=part(g,CYL,"#d89050",[0,.95,0],[.62,.1,.62]);d.rotation.x=Math.PI/2;const f=part(g,CYL,"#f4f1e4",[0,.95,.06],[.5,.05,.5],false);f.rotation.x=Math.PI/2;part(g,BOX,"#cc3333",[.07,1.0,.1],[.2,.03,.02],false)}
+    else if(p.id==="fireworkfountain"){part(g,CYL,"#8a8e96",[0,.16,0],[.8,.32,.8]);part(g,CYL,"#aab0b8",[0,.34,0],[.64,.06,.64]);part(g,CYL,"#46e6d6",[0,.62,0],[.08,.5,.08]);["#ffd84a","#ff7a7a","#7ad8ff","#9dffa0","#c9a0ff"].forEach((c,i)=>{const a=i/5*6.283;part(g,SPH,M(c,{emissive:c}),[Math.cos(a)*.22,.95+(i%2)*.14,Math.sin(a)*.22],[.07,.07,.07],false)})}
     else if(p.id==="golemstatue"){part(g,BOX,"#8a8e96",[0,.1,0],[.7,.2,.7]);part(g,SPH,M("#e8b838",{emissive:"#4a3000"}),[0,.52,0],[.34,.32,.34]);part(g,CYL,"#ffd860",[0,.8,0],[.36,.08,.36]);for(const x of[-.38,.38])part(g,SPH,"#c89828",[x,.5,0],[.1,.16,.1]);for(const x of[-.11,.11])part(g,SPH,"#4a3326",[x,.56,.31],[.045,.055,.045],false)}
     else{part(g,BOX,"#c08850",[0,.1,0],[.5,.2,.5]);part(g,BOX,M("#ffd89a",{emissive:"#a86a20"}),[0,.55,0],[.42,.65,.42])}}}
 
@@ -834,12 +844,12 @@ function draw(){
   if(hero.g.parent!==scene3)scene3.add(hero.g);
   animate(dalton,D.x,D.y,D.dir,D.moving,dt,T3+1);
   for(const d of dynNodes){const u=(S.nodes[d.n.id]||0)>=d.n.max;d.full.visible=!u;d.used.visible=u;if(d.n.kind==="note"&&!u)d.full.position.y=Math.sin(T3*3+d.n.tx)*.06}
-  bridge.visible=!!S.unlock.bridge;bridgeBroken.visible=!S.unlock.bridge;syncDeco();
+  bridge.visible=!!S.unlock.bridge;bridgeBroken.visible=!S.unlock.bridge;syncDeco();syncMarks();
   flags.forEach((f,i)=>f.rotation.y=Math.sin(T3*3+i)*.35);
   clouds.forEach((c,i)=>{c.position.x+=dt*(.2+i*.015);if(c.position.x>MW+20)c.position.x=-20});
   for(const f of flies){const t=T3*.5+f.ph;f.g.position.set(f.x+Math.sin(t*1.3)*1.8,.55+Math.sin(T3*2.2+f.ph)*.18,f.z+Math.cos(t)*1.6);f.g.rotation.y=-Math.atan2(Math.cos(t*1.3),-Math.sin(t))+Math.PI/2;const w=Math.sin(T3*16+f.ph)*.9;f.a.rotation.z=w;f.b.rotation.z=-w}
   foam3.opacity=.34+Math.sin(T3*1.3)*.1;paintSky3(dayTint());
-  {const n=nightAmt();winMat.emissive.set(n>.05?"#ffc860":"#245468");winMat.emissiveIntensity=n>.05?.35+n*1.1:1;lampMat.emissive.set("#ffb040");lampMat.emissiveIntensity=.25+n*1.6}
+  {const n=nightAmt();winMat.emissive.set(n>.05?"#ffc860":"#245468");winMat.emissiveIntensity=n>.05?.35+n*1.1:1;lampMat.emissive.set("#ffb040");lampMat.emissiveIntensity=.25+n*1.6;for(const p of markPools){p.material.opacity=n*.42*(.92+Math.sin(T3*3+p.parent.position.x)*.08);p.visible=n>.02}}
   if(!puffs.length)buildPuffs();
   for(const p of puffs){const u=(T3*.2+p.ph)%1;p.m.position.set(p.s.x+u*.7+Math.sin(u*6+p.ph*9)*.08,p.s.y+u*2.4,p.s.z-u*.2);p.m.scale.setScalar(.14+u*.45);p.m.material.opacity=Math.sin(u*Math.PI)*.36}
   {const px=P.x/16,pz=P.y/16,w=(v,c)=>((v-c+13)%26+26)%26-13+c;for(let i=0;i<PET;i++){const s=petSeed[i];petPos[i*3]=w(s[0]+Math.sin(T3*.5+s[4])*.9+T3*.3,px);petPos[i*3+1]=10-((s[1]+T3*s[3])%10);petPos[i*3+2]=w(s[2]+Math.cos(T3*.4+s[4])*.7,pz)}petGeo.attributes.position.needsUpdate=true}
