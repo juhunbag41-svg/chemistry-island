@@ -3262,8 +3262,8 @@ function p3Totals(r){const u=use3(r),p=p3Props(r),proj={n2:u.n2,o2:u.o2,he:u.he}
 function drawClearText(c,w,h){
   if(!(RD.clearT>0))return;
   const e=3.4-RD.clearT,s=e<.35?.4+.6*(e/.35)+.25*Math.sin(Math.PI*e/.35):1,a=Math.min(1,RD.clearT/.6,e/.12);
-  c.save();c.globalAlpha=Math.max(0,a);c.translate(w/2,h*.2);c.scale(s,s);c.textAlign="center";c.textBaseline="middle";
-  const fs=Math.round(h*.13);c.font=`bold ${fs}px ${FONT}`;c.lineJoin="round";c.lineWidth=Math.round(fs*.16);c.strokeStyle="rgba(90,40,10,.95)";c.fillStyle="#ffe27a";
+  c.save();c.globalAlpha=Math.max(0,a);c.translate(w/2,h*.74);c.scale(s,s);c.textAlign="center";c.textBaseline="middle";
+  const fs=Math.round(h*.11);c.font=`bold ${fs}px ${FONT}`;c.lineJoin="round";c.lineWidth=Math.round(fs*.16);c.strokeStyle="rgba(90,40,10,.95)";c.fillStyle="#ffe27a";
   c.strokeText("🎉 CLEAR!",0,0);c.fillText("🎉 CLEAR!",0,0);
   c.font=`bold ${Math.round(fs*.32)}px ${FONT}`;c.lineWidth=Math.round(fs*.08);c.fillStyle="#fff7d6";c.strokeText("솥의 정령이 진정됐어요",0,fs*.78);c.fillText("솥의 정령이 진정됐어요",0,fs*.78);
   c.restore();
