@@ -766,6 +766,9 @@ function caveProp(o,still,out){
     part(g,BOX,"#2a2236",[0,.46,.87],[1,.92,.05]);for(const s of[-1,1])part(g,BOX,"#f2e8d0",[s*.62,.46,.9],[.24,.92,.08]);
     part(g,CYL,"#6a4424",[0,2.45,0],[.04,.6,.04]);part(g,BOX,"#58a6ff",[.22,2.62,0],[.44,.24,.04]);break}
   case"crate":{const g=group(cx,0,cz,still);part(g,BOX,"#b98a5c",[0,.28,0],[.62,.56,.62]);part(g,BOX,"#7a5636",[0,.28,0],[.66,.07,.66]);part(g,BOX,"#7a5636",[0,.28,0],[.07,.58,.66]);break}
+  case"labtable":{const g=group(cx,0,cz,still);part(g,BOX,"#b98a5c",[0,.5,0],[.8,.08,.6]);for(const[sx,sz]of[[-.34,-.24],[.34,-.24],[-.34,.24],[.34,.24]])part(g,BOX,"#8a5a34",[sx,.25,sz],[.07,.5,.07]);
+    part(g,CYL,M("#a8dcff",{transparent:true,opacity:.7,emissive:"#5aa8ff",emissiveIntensity:.35}),[-.22,.67,0],[.09,.26,.09],false);part(g,CYL,M("#ffe6aa",{transparent:true,opacity:.75}),[.02,.65,.1],[.07,.22,.07],false);
+    part(g,OCT,M("#aee0ff",{emissive:"#7cc8ff",emissiveIntensity:.9}),[.24,.66,-.04],[.08,.16,.08],false);break}
   case"barrel":{const g=group(cx,0,cz,still);part(g,CYL,"#8a5a34",[0,.34,0],[.26,.68,.26]);part(g,CYL,"#4a3a2c",[0,.2,0],[.275,.05,.275]);part(g,CYL,"#4a3a2c",[0,.5,0],[.275,.05,.275]);break}
   case"lantern":{const g=group(cx,0,cz,still);part(g,CYL,"#3e434b",[0,.7,0],[.035,1.4,.035]);part(g,BOX,"#3e434b",[0,1.42,0],[.24,.05,.24]);
     out.lamps.push(part(g,SPH,M("#ffe9b8",{emissive:"#ffb040",emissiveIntensity:1.3}),[0,1.25,0],[.12,.16,.12],false));break}
