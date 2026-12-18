@@ -3523,7 +3523,12 @@ function raidOnState(r){
         save();
       }
     }
-    if(!dl&&(!curWin||curWin.raid)){if(curWin)refreshWin();else winRaid()}
+    if(!dl&&(!curWin||curWin.raid)){
+      if(r.st==="won"&&!REDUCE&&RD.winSeq!==r.seq){   // 클리어 직후에는 결과 창이 폭죽을 가리지 않도록 잠시 닫았다가 뒤에 연다
+        if(curWin)closeWin();
+        if(!RD.winT)RD.winT=setTimeout(()=>{RD.winT=0;RD.winSeq=r.seq;const q=NET.raid;if(q&&q.st==="won"&&!curWin&&!dl)winRaid()},4500)}
+      else if(curWin)refreshWin();
+      else winRaid()}
   }
 }
 // ----- 창(UI) -----
