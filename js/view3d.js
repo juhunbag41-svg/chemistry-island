@@ -761,15 +761,18 @@ function steer(ax,ay){
     const s=view.sig,same=s&&s[0]===sx&&s[1]===sy,released=s&&!same&&(!sx||sx===s[0])&&(!sy||sy===s[1]);   // 두 키 중 하나만 떼면 가던 방향 유지
     if(!same&&!released){view.held=turn(ax,ay,view.goal);
       if(!view.fresh){const g1=Math.atan2(-view.held[0],-view.held[1]),d=Math.atan2(Math.sin(g1-view.goal),Math.cos(g1-view.goal)),M_=Math.PI*.11;view.goal+=Math.max(-M_,Math.min(M_,d))}}   // 키를 바꿀 때 카메라가 한 번에 도는 각도는 약 20도까지
-    // 좌우 키만 꾹 누르고 있으면 카메라가 계속 돌고, 걷는 방향도 따라 돌아 원을 그리며 걷는다(초당 약 69도)
-    const nowT=performance.now(),dtc=Math.min(.05,Math.max(0,(nowT-(view.t||nowT))/1000));view.t=nowT;
-    if(same&&sx&&!sy){view.goal-=sx*1.2*dtc;view.held=turn(ax,ay,view.goal)}
     view.sig=[sx,sy];view.fresh=false;w=view.held;
   }
   view.face=Math.atan2(w[0],w[1]);view.faceDir=Math.abs(w[0])>=Math.abs(w[1])?(w[0]>0?2:1):(w[1]>0?0:3);   // movePlayer 의 P.dir 판정과 같은 식
   return w;
 }
 function release(){view.sig=null;view.fresh=false}
+// 탱크식 조작(따라가기 모드): 위·아래는 카메라 기준 앞·뒤로 걷고, 왼쪽·오른쪽은 제자리에서 카메라와 캐릭터가 돈다(초당 약 75도).
+// 시점을 고정했거나 전투 중에는 쓰지 않고 예전처럼 방향키가 화면 기준으로 움직인다.
+const tank=s=>rotates(s)&&!view.lock&&!fighting();
+const fwdDir=()=>{const w=[-Math.sin(view.goal),-Math.cos(view.goal)];return Math.abs(w[0])>=Math.abs(w[1])?(w[0]>0?2:1):(w[1]>0?0:3)};
+function tankTurn(sx,dt){view.goal-=sx*1.3*Math.min(dt,.05);view.sig=null;view.fresh=false;const w=[-Math.sin(view.goal),-Math.cos(view.goal)];view.face=Math.atan2(w[0],w[1]);view.faceDir=fwdDir();return view.faceDir}
+function tankMove(ay){const w=[ay*Math.sin(view.goal),ay*Math.cos(view.goal)];view.sig=null;view.fresh=false;view.face=Math.atan2(w[0],w[1]);view.faceDir=Math.abs(w[0])>=Math.abs(w[1])?(w[0]>0?2:1):(w[1]>0?0:3);return w}
 const campill=document.createElement("button");campill.id="campill";campill.type="button";campill.className="pill";
 campill.style.cssText="right:10px;bottom:10px;font-family:inherit;cursor:pointer;color:inherit";
 document.getElementById("game").appendChild(campill);
@@ -791,7 +794,7 @@ function light(sc,h,s){const c=dayTint(),k=[c[0]/255,c[1]/255,c[2]/255];h.color.
   const dim=(k[0]+k[1]+k[2])/3;h.intensity=.55+dim*.95;s.intensity=Math.max(.35,(dim-.35)*3.2);if(sc.background.isColor){sc.background.setRGB(.38*k[0],.72*k[1],k[2]);sc.fog.color.copy(sc.background)}}
 let lookY=0,iceY=0;   // 얼음섬의 계단식 지형: 캐릭터와 카메라가 계단 높이를 따라 부드럽게 오르내린다
 function follow(dt,s){
-  const fight=fighting(),goal=fight?0:view.goal,turnBy=Math.atan2(Math.sin(goal-view.yaw),Math.cos(goal-view.yaw));{const ease=turnBy*Math.min(1,dt*(fight?6:3)),cap=fight?9:1.4*dt;view.yaw+=fight?ease:Math.max(-cap,Math.min(cap,ease))}   // 따라가기: 천천히, 초당 약 80도까지만 돈다
+  const fight=fighting(),goal=fight?0:view.goal,turnBy=Math.atan2(Math.sin(goal-view.yaw),Math.cos(goal-view.yaw));{const ease=turnBy*Math.min(1,dt*(fight?6:6)),cap=fight?9:2.2*dt;view.yaw+=fight?ease:Math.max(-cap,Math.min(cap,ease))}   // 따라가기: 천천히, 초당 약 80도까지만 돈다
   war=snap?+fight:war+((+fight)-war)*Math.min(1,dt*4);
   // 전투 시점: 더 위에서 내려다보고, 골렘 쪽으로 화면을 조금 당겨 날아오는 공격이 보이게 한다
   const gx=clamp((BT_GOLEM[0]-P.x)/16*.25,-2.5,2.5)*war,gz=clamp((BT_GOLEM[1]-P.y)/16*.45,-3.4,2.2)*war,back=12.4-.2*war,up=9.6+3.8*war;
@@ -839,5 +842,5 @@ function project(wx,wy,h=0){pv.set(wx/16,h,wy/16).applyMatrix4(camera.matrixWorl
   pv.applyMatrix4(camera.projectionMatrix);return[(pv.x+1)*480,(1-pv.y)*300]}
 function show(on){const d=on?"block":"none";if(!on)campill.style.display="none";if(el.style.display!==d){el.style.display=d;if(on)snap=true}
   if(on){const s=cv.style;el.style.width=s.width||"960px";el.style.height=s.height||"600px";el.style.transform=s.transform||""}}
-window.VIEW3D={draw,project,show,handles,rotates,steer,release,toggleLock,view,renderer,camera};
+window.VIEW3D={draw,project,show,handles,rotates,steer,release,tank,tankTurn,tankMove,fwdDir,toggleLock,view,renderer,camera};
 toast("🏝️ 3D 보기(시험 단계): 본섬·채굴섬·얼음섬·실내·광장·레이드 전투가 3D예요. 휠로 확대·축소, V 시점 고정.",4500);
