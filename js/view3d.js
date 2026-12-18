@@ -296,7 +296,7 @@ const inScene=new THREE.Scene();inScene.background=new THREE.Color("#2d2a36");
 const inHemi=new THREE.HemisphereLight("#fff8ee","#a89070",1.55),inSun=new THREE.DirectionalLight("#fff0d8",1.5);
 inSun.castShadow=true;inSun.shadow.mapSize.set(1024,1024);Object.assign(inSun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:45});inSun.shadow.bias=-.0004;inSun.shadow.normalBias=.03;
 inScene.add(inHemi,inSun,inSun.target);
-const FLOOR={home:["#e8c590","#e0ba82"],kitchen:["#f3e6cf","#e6d3b0"],workshop:["#c9a77c","#bd9a6e"],shop:["#e3c9a0","#d8bc90"]};
+const FLOOR={home:["#e8c590","#e0ba82"],kitchen:["#f7f0e0","#e8b8a0"],workshop:["#a4adb8","#939ca8"],shop:["#e3c9a0","#d8bc90"]};
 const WALL={home:"#f7e0c4",kitchen:"#fff0cc",workshop:"#d8dde6",shop:"#f6dce0"};
 const rooms=new Map();
 function furniture(p,f){
@@ -321,6 +321,46 @@ function furniture(p,f){
   else if(k==="counter"){top(.8,"#e8b078");part(g,BOX,"#9aa3ad",[w-1.2,1.05,d/2],[.7,.3,.45]);part(g,BOX,"#6fd0ea",[w-1.2,1.26,d/2],[.4,.12,.3]);for(let i=0;i<4;i++)part(g,SPH,["#ffd84a","#ff8aa0","#6fd0ea","#8fd353"][i],[.8+i*.45,1.02,d/2],[.15,.15,.15])}
   else top(.6);
 }
+// 방마다 테마에 맞는 벽·바닥 장식(충돌 없는 시각 요소: 벽면과 방 가장자리에만 둔다)
+function roomDecor(g,I){
+  const W=I.w,H=I.h,id=I.id,z=1.12,glow=c=>M(c,{emissive:c});
+  const wall=(c,x,y,w,h,zz=z)=>part(g,BOX,c,[x,y,zz],[w,h,.06],false);
+  const sconce=(x,y=1.95)=>{part(g,BOX,"#5a4a3a",[x,y,z+.06],[.12,.3,.1],false);part(g,SPH,glow("#ffd890"),[x,y+.22,z+.14],[.17,.2,.17],false)};
+  const clock=(x,y)=>{part(g,CYL,"#6a4424",[x,y,z+.05],[.62,.06,.62],false).rotation.x=Math.PI/2;part(g,CYL,"#fff8e8",[x,y,z+.09],[.5,.03,.5],false).rotation.x=Math.PI/2;part(g,BOX,"#3a3a3a",[x,y+.1,z+.12],[.04,.22,.02],false);part(g,BOX,"#3a3a3a",[x+.08,y,z+.12],[.16,.04,.02],false)};
+  const curtain=(wx,c)=>{for(const x of[wx-.05,wx+2.05]){part(g,BOX,c,[x,1.75,z+.1],[.34,1.35,.08],false)}part(g,BOX,"#8a5a34",[wx+1,2.45,z+.1],[2.5,.07,.07],false)};
+  if(id==="home"){
+    wall("#e9c9a2",W/2,.7,W,.7);                                  // 아래 판넬 벽
+    for(const wx of I.win||[])curtain(wx,"#f08a9a");
+    for(const[x,y,c]of[[1.4,2.1,"#7ec8e3"],[8.6,2.35,"#f3b95f"],[12.6,2.1,"#9ad28a"]]){part(g,BOX,"#8a5a34",[x,y,z+.06],[.8,.62,.06],false);part(g,BOX,c,[x,y,z+.1],[.64,.46,.04],false);part(g,SPH,"#fff4d2",[x+.1,y+.05,z+.13],[.12,.1,.03],false)}
+    sconce(4.6);sconce(.5,1.7);
+    for(let i=0;i<9;i++)part(g,BOX,["#ff8aa0","#ffd84a","#7ec8e3","#8fd353"][i%4],[2+i*1.05,2.55-Math.sin(i/8*Math.PI)*.16,z+.08],[.22,.3,.04],false).rotation.z=.2*(i%2?1:-1);
+    part(g,CYL,"#c0603a",[.55,.17,H-1.1],[.3,.34,.3],false);part(g,BALL,"#4fb868",[.55,.5,H-1.1],[.28,.26,.28],false);
+  }else if(id==="kitchen"){
+    for(let x=0;x<W;x++)for(let y=0;y<3;y++)wall((x+y)&1?"#fff8ec":"#f5a85a",x+.5,.62+y*.4,.98,.38,z+.0);   // 타일 벽
+    part(g,BOX,"#c8955e",[W/2,1.88,z+.06],[W,.08,.1],false);
+    clock(6.4,2.25);sconce(3.4);sconce(11.6);
+    part(g,BOX,"#8a5a34",[2.5,2.45,z+.1],[1.9,.06,.06],false);
+    for(let i=0;i<4;i++){const x=1.8+i*.45;part(g,BOX,"#8a8e96",[x,2.25,z+.1],[.02,.4,.02],false);part(g,CYL,["#c0c6ce","#d98a4a","#c0c6ce","#6a707a"][i],[x,1.98,z+.1],[.2,.16,.2],false)}
+    for(let i=0;i<5;i++){const x=12.3+i*.38;part(g,BOX,"#6a8a4a",[x,2.3,z+.1],[.02,.5,.02],false);part(g,SPH,["#e8523a","#8fd353","#f3b95f","#e8523a","#8fd353"][i],[x,2.0,z+.1],[.13,.2,.13],false)}
+  }else if(id==="workshop"){
+    wall("#6f7884",W/2,.6,W,.5);                                   // 철판 아랫벽
+    for(let x=.6;x<W;x+=1.2)part(g,SPH,"#9aa3ad",[x,.6,z+.04],[.06,.06,.04],false);
+    for(const y of[2.5,2.25]){const p=part(g,CYL,"#8a8e96",[W/2,y,z+.12],[.11,W-.6,.11],false);p.rotation.z=Math.PI/2}
+    for(const x of[2,5,8.5,12.5])part(g,CYL,"#d03a3a",[x,2.5,z+.18],[.16,.05,.16],false).rotation.x=Math.PI/2;
+    for(const[x,y,r,c]of[[3.6,1.9,.5,"#c9a23a"],[9.9,2.0,.62,"#b8892a"],[13.4,2.35,.36,"#c9a23a"]]){const gr=part(g,CYL,c,[x,y,z+.07],[r,.1,r],false);gr.rotation.x=Math.PI/2;part(g,CYL,"#5a4414",[x,y,z+.13],[r*.3,.06,r*.3],false).rotation.x=Math.PI/2;
+      for(let i=0;i<8;i++){const a=i/8*6.283;part(g,BOX,c,[x+Math.cos(a)*r,y+Math.sin(a)*r,z+.07],[r*.3,r*.3,.1],false).rotation.z=a}}
+    part(g,BOX,"#e8f0ff",[8.7,1.95,z+.04],[.9,.7,.03],false);for(let i=0;i<4;i++)part(g,BOX,"#4a7ee0",[8.7,1.75+i*.12,z+.07],[.7-i*.05,.02,.01],false);
+    sconce(5.2);sconce(10.8);
+    for(let i=0;i<Math.floor(W-2);i++)part(g,BOX,i%2?"#f0c040":"#2a2a2a",[1+i+.5,.01,H-.9],[.5,.012,.22],false);   // 입구 경고 줄무늬
+  }else if(id==="shop"){
+    wall("#f0b8c8",W/2,.65,W,.6);
+    for(let i=0;i<Math.floor(W-1);i++){const aw=part(g,BOX,i%2?"#ffffff":"#e86a8a",[.5+i+.5,2.38,z+.35],[1,.07,.75],false);aw.rotation.x=.35}
+    for(let i=0;i<10;i++)part(g,SPH,["#ff6b6b","#ffd84a","#6fd0ea","#8fd353"][i%4],[1+i*1.2,2.58-Math.sin(i/9*Math.PI)*.1,z+.1],[.1,.14,.04],false);
+    part(g,BOX,"#fff4d2",[W/2,1.95,z+.07],[2.4,.6,.06],false);for(const[x,c]of[[W/2-.7,"#6fd0ea"],[W/2,"#e86a8a"],[W/2+.7,"#ffd84a"]])part(g,SPH,c,[x,1.95,z+.12],[.17,.17,.04],false);
+    sconce(2.6,1.7);sconce(11.4,1.7);
+    for(const[x,c]of[[.5,"#ffb3c6"],[.95,"#b3d9ff"],[13.0,"#d9ffb3"],[13.5,"#ffe0b3"]]){part(g,BOX,c,[x,.22,H-1.3],[.38,.44,.38],false);part(g,BOX,"#e8523a",[x,.46,H-1.3],[.4,.05,.12],false)}
+  }
+}
 function buildRoom(I){
   const root=new THREE.Group(),src=new THREE.Group(),fc=FLOOR[I.id]||FLOOR.home,wc=WALL[I.id]||WALL.home,W=I.w,H=I.h;
   for(let y=1;y<H;y++)for(let x=0;x<W;x++)part(src,BOX,fc[(x+y)&1],[x+.5,-.1,y+.5],[1.002,.2,1.002],false);
@@ -329,6 +369,7 @@ function buildRoom(I){
   const ex=I.ex+.5;part(src,BOX,"#c0504d",[ex,.02,H-.45],[.95,.04,.7],false);part(src,BOX,"#f0c0b0",[ex,.045,H-.45],[.7,.01,.14],false);
   for(const[a,b]of[[0,I.ex],[I.ex+1,W]])if(b>a)part(src,BOX,"#c8955e",[(a+b)/2,.1,H+.08],[b-a,.2,.16]);
   for(const wx of I.win||[]){part(src,BOX,"#ffffff",[wx+1,1.75,1.12],[1.85,1.15,.08]);part(src,BOX,M("#9fdcf3",{emissive:"#2f6a80"}),[wx+1,1.75,1.17],[1.65,.96,.04]);part(src,BOX,"#ffffff",[wx+1,1.75,1.2],[.08,.96,.03]);part(src,BOX,"#ffffff",[wx+1,1.75,1.2],[1.65,.07,.03])}
+  roomDecor(src,I);
   for(const f of I.furn)furniture(src,f);
   bake(src,root);inScene.add(root);return root;
 }
