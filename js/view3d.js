@@ -578,13 +578,14 @@ function drawPlaza(dt){
   g.steam.forEach((s,i)=>{const p=(T3*(lobby||cheer?.9:.45)+i/10)%1,sz=(.12+p*.34)*(cheer?1.5:1);s.visible=!lost;s.position.set(((i*37)%17-8)*.1+Math.sin(T3*2+i)*.14,3.75+p*2.3,((i*23)%11-5)*.1);s.scale.setScalar(sz*(1-p*p))});
   g.boat.position.y=-.38+Math.sin(T3*1.6)*.05;g.flags.forEach((f,i)=>f.rotation.y=Math.sin(T3*3+i)*.35);
   // 화산섬 분위기: 틈의 주황빛 맥박, 불꽃 일렁임, 분출구 증기, 화산 연기, 날리는 불씨
+  const ia=PLZ.introAt?(performance.now()-PLZ.introAt)/1000:9,ie=ia<3.6?Math.pow(1-ia/3.6,2):0;   // 들어온 직후에는 분출구 증기가 한꺼번에 뿜어 환영하듯 오른다
   // 위험도 d 가 오르면 틈과 불빛이 붉고 세게 뛰고 증기가 많아진다. 단계가 바뀌는 순간(fl)에는 단계 색으로 번쩍이고 증기가 확 뿜는다.
   g.crackMat.color.setRGB(1,(.36+.16*Math.sin(T3*1.9))*(1-d*.62)+fl*.3*fc[1],.1*(1-d*.5)+fl*.3*fc[2]);
   g.pl1.color.setRGB(1-fl*(1-fc[0])*.6,.48-.3*d+fl*(fc[1]-.48)*.6,.23-.1*d+fl*(fc[2]-.23)*.6);
-  g.pl1.intensity=2.1+d*1.5+Math.sin(T3*(5+d*9))*(.3+d*.35)+Math.sin(T3*11.3)*.2+fl*3.2;g.pl2.intensity=1.4+Math.sin(T3*2.1)*.25+fl*1.4;g.foam.opacity=.34+Math.sin(T3*1.3)*.1;
+  g.pl1.intensity=2.1+d*1.5+Math.sin(T3*(5+d*9))*(.3+d*.35)+Math.sin(T3*11.3)*.2+fl*3.2;g.pl2.intensity=1.4+Math.sin(T3*2.1)*.25+fl*1.4+ie*1.2;g.foam.opacity=.34+Math.sin(T3*1.3)*.1;
   plzTintGoal.set(PLZ_TINT[st]||"#a9bcf5");plzTint.lerp(plzTintGoal,Math.min(1,dt*2.2));plzHemi.color.copy(plzTint);plzHemi.intensity=1.7+fl*.9;
-  g.ph=(g.ph||0)+dt*.32*(1+d*1.3+fl*2.2);
-  for(const p of g.puffs){const t=(g.ph+p.ph)%1;p.m.position.set(p.x+Math.sin(T3*.8+p.ph*9)*.18*t,p.y0+t*2.8*(1+fl*.5),p.z);p.m.scale.setScalar((.12+t*.46)*(1-t*t*.7)*(1+d*.45+fl*.7))}
+  g.ph=(g.ph||0)+dt*.32*(1+d*1.3+fl*2.2+ie*3);
+  for(const p of g.puffs){const t=(g.ph+p.ph)%1;p.m.position.set(p.x+Math.sin(T3*.8+p.ph*9)*.18*t,p.y0+t*2.8*(1+fl*.5),p.z);p.m.scale.setScalar((.12+t*.46)*(1-t*t*.7)*(1+d*.45+fl*.7+ie*.8))}
   for(const s of g.smoke){const t=(T3*.06+s.ph)%1;s.m.position.set(Math.sin(t*5+s.ph*7)*1.2+t*4,13.6+t*9,Math.cos(t*4)*1);s.m.scale.setScalar(1.5+t*3.4)}
   {const p=g.embPos;g.embSeed.forEach((q,i)=>{const t=(T3*q[3]+q[1])%1;p[i*3]=q[0]+Math.sin(T3*.7+q[4])*.8;p[i*3+1]=.2+t*6;p[i*3+2]=q[2]+Math.cos(T3*.6+q[4])*.6});g.embers.geometry.attributes.position.needsUpdate=true}
   battle.update(g,st,T3);
