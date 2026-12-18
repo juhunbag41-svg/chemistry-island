@@ -30,18 +30,20 @@ export function makeIce3(scene,k){
   let fs=97;const fr=()=>(fs=(fs*16807)%2147483647)/2147483647;
   const faceted=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,emissive:new THREE.Color("#2f9aa8"),emissiveIntensity:.32});
   // rings: [{y, color, pts:[[x,z]...]}] 를 위에서 아래로 이어 각진 벽을 만든다
-  const wall=rings=>{const pos=[],col=[];const push=(p,y,c)=>{pos.push(p[0],y,p[1]);col.push(c.r,c.g,c.b)};
+  const wall=(rings,mat)=>{const pos=[],col=[];const push=(p,y,c)=>{pos.push(p[0],y,p[1]);col.push(c.r,c.g,c.b)};
     for(let r=0;r+1<rings.length;r++){const A=rings[r],B=rings[r+1],ca=new THREE.Color(A.color),cb=new THREE.Color(B.color),n=A.pts.length;
       for(let i=0;i<n;i++){const j=(i+1)%n,s=.92+fr()*.16,c1=ca.clone().multiplyScalar(s),c2=cb.clone().multiplyScalar(s);
         push(A.pts[i],A.y[i],c1);push(B.pts[i],B.y[i],c2);push(A.pts[j],A.y[j],c1);
         push(A.pts[j],A.y[j],c1);push(B.pts[i],B.y[i],c2);push(B.pts[j],B.y[j],c2)}}
     const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
-    const m=new THREE.Mesh(g,faceted);m.receiveShadow=true;scene.add(m)};
+    const m=new THREE.Mesh(g,mat||faceted);m.receiveShadow=!mat;if(mat)m.renderOrder=2;scene.add(m);return m};
   loops.forEach(pts=>{const q=round(pts);
     slab(offset(q,.2),0,.2,"#f4fdfd",.08);
     slab(offset(q,.3),-.2,.2,"#d2f4f2",.08);
     const few=q.filter((_,i)=>i%5===0),ring=(d,y,j,color)=>{const o=offset(few,d);return{color,pts:o.map(([x,z])=>[x+(fr()-.5)*j,z+(fr()-.5)*j]),y:o.map(()=>y+(fr()-.5)*j*.5)}};
     wall([ring(.24,-.34,0,"#bdefec"),ring(.55,-1.05,.45,"#93dcdc"),ring(.2,-1.9,.5,"#6cc4cc"),ring(-.5,-2.7,.6,"#4a9fae")])});
+  const foamMat=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.4,depthWrite:false,side:THREE.DoubleSide});
+  const foams=[];loops.forEach(pts=>{const q=round(pts),few=q.filter((_,i)=>i%4===0),r=(d,c)=>{const o=offset(few,d);return{color:c,pts:o,y:o.map(()=>-1.66)}};foams.push(wall([r(.4,"#ffffff"),r(.95,"#9fdde6")],foamMat))});
   for(const[cx,cy,rx,ry]of ICE_FLOES){const n=14,turn=fr();
     const ring=(f,y,j,color)=>{const p=[],h=[];for(let i=0;i<n;i++){const a=(i+turn)/n*6.2832,w=f*(1+(fr()-.5)*j);p.push([cx+Math.cos(a)*rx*w,cy+Math.sin(a)*ry*w]);h.push(y+(fr()-.5)*.6)}return{color,pts:p,y:h}};
     wall([ring(.8,-1.2,.08,"#8fdada"),ring(.98,-2.9,.28,"#62bcc8"),ring(.68,-4.8,.4,"#3f8f9f"),ring(.12,-7,.5,"#2c6a7a")])}
@@ -69,6 +71,12 @@ export function makeIce3(scene,k){
       for(let j=0;j<4;j++){const d=.9+r()*1.8,x=p[0]+dy/l*d+(r()-.5)*1.6,z=p[1]-dx/l*d+(r()-.5)*1.6;
         if(at(Math.floor(x),Math.floor(z))!==T.WATER||(x>38.5&&x<43.5&&z>29&&z<38))continue;
         const sz=.2+r()*.6,m=part(scene,shard[j%3],"#d8f4f4",[x,-1.6,z],[sz,.12,sz*(.6+r()*.5)],false);m.rotation.y=r()*6;floes.push(m)}}))}
+  // 눈 위 반짝임
+  const glints=[];{let n=0;for(let tries=0;tries<900&&n<44;tries++){const x=Math.floor(fr()*ICW),y=Math.floor(fr()*ICH);if(at(x,y)!==T.SNOW||ICE.solid[y*ICW+x])continue;
+    const m=part(scene,GEM,M("#ffffff",{emissive:"#ffffff"}),[x+.15+fr()*.7,.12+fr()*.1,y+.15+fr()*.7],[.07,.07,.07],false);glints.push({m,ph:fr()*6.28,sp:1.2+fr()*1.6});n++}}
+  // 바다 위를 흐르는 옅은 안개
+  const mists=[];{const mg=new THREE.CircleGeometry(1,20),mm=new THREE.MeshBasicMaterial({color:"#eaffff",transparent:true,opacity:.16,depthWrite:false});
+    for(let i=0;i<16;i++){const a=i/16*6.28+fr()*.4,d=24+fr()*16,m=new THREE.Mesh(mg,mm);m.rotation.x=-Math.PI/2;m.position.set(ICW/2+Math.cos(a)*d*1.2,-1.55,ICH/2+Math.sin(a)*d*.9);const s=5+fr()*7;m.scale.set(s*1.6,s,1);m.renderOrder=1;scene.add(m);mists.push({m,ph:fr()*6.28,x:m.position.x})}}
   const fires=[],ls={pine:[],boulder:[],flower:[],drift:[],grass:[]};
   let seed=31;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
   for(const o of ICE.objs){const x=o.tx+.5,z=o.ty+.6,h=hh(o.tx,o.ty,74),r=rnd()*6.28,s=.85+rnd()*.3;
@@ -82,6 +90,10 @@ export function makeIce3(scene,k){
       part(g,BOX,"#f4fdfd",[0,1.53,0],[3.05,.2,1.95]);part(g,BOX,"#e3f4f6",[0,1.7,0],[2.5,.18,1.5]);
       for(const a of[-.85,.85]){part(g,BOX,"#ffffff",[a,.85,.88],[.58,.52,.04]);part(g,BOX,M("#bfe6ff",{emissive:"#2f6a80"}),[a,.85,.91],[.46,.4,.03])}
       part(g,BOX,"#6a3a28",[0,.5,.89],[.55,1,.05]);part(g,BOX,"#7a5238",[.95,2,-.3],[.3,.55,.3]);part(g,BOX,"#f4fdfd",[.95,2.31,-.3],[.36,.08,.36])}
+    else if(o.sub==="snowman"){const g=group(x,0,o.ty+.55,still);g.rotation.y=(h%7-3)*.2;part(g,BALL,"#f6fdfd",[0,.3,0],[.34,.3,.34]);part(g,BALL,"#ffffff",[0,.72,0],[.24,.22,.24]);
+      part(g,CONE,"#ff8a3a",[0,.72,.24],[.04,.2,.04],false).rotation.x=Math.PI/2;for(const a of[-.08,.08])part(g,SPH,"#2a3540",[a,.78,.2],[.025,.025,.025],false);
+      part(g,CYL,"#3a4a78",[0,.93,0],[.2,.05,.2],false);part(g,CYL,"#3a4a78",[0,1.02,0],[.12,.16,.12],false);part(g,BOX,"#d85a5a",[0,.55,0],[.3,.06,.3],false);
+      for(const a of[-1,1]){const arm=part(g,CYL,"#8a5a34",[a*.32,.5,0],[.025,.4,.025],false);arm.rotation.z=a*1.0}}
     else if(o.sub==="fire"){const g=group(x,0,o.ty+.55,still);
       for(let i=0;i<5;i++){const a=i/5*6.28,l=part(g,CYL,"#6a4424",[Math.cos(a)*.2,.1,Math.sin(a)*.2],[.06,.46,.06],false);l.rotation.z=Math.PI/2;l.rotation.y=-a}
       for(let i=0;i<6;i++){const a=i/6*6.28;part(g,ROCK,"#a9bfc8",[Math.cos(a)*.34,.08,Math.sin(a)*.34],[.1,.08,.1],false)}
@@ -138,6 +150,9 @@ export function makeIce3(scene,k){
     {const px=P.x/16,pz=P.y/16,w=(v,c)=>((v-c+14)%28+28)%28-14+c;
       for(let i=0;i<SN;i++){const s=snowSeed[i];snowPos[i*3]=w(s[0]+Math.sin(t*.6+s[4])*.6,px);snowPos[i*3+1]=14-((s[1]+t*s[3]*1.1)%14);snowPos[i*3+2]=w(s[2]+t*.25,pz)}
       snowGeo.attributes.position.needsUpdate=true}
+    for(const g of glints)g.m.scale.setScalar(Math.max(0,Math.sin(t*g.sp+g.ph))**3*.09);
+    for(const m of mists)m.m.position.x=m.x+Math.sin(t*.07+m.ph)*3;
+    foamMat.opacity=.32+Math.sin(t*1.3)*.1;
     for(const f of fires){const k=1+Math.sin(t*14+f.ph)*.12+Math.sin(t*23+f.ph)*.08;f.fl.scale.set(k,.9+k*.15,k);f.lt.intensity=2+Math.sin(t*11+f.ph)*.5}
     for(const d of nodes){const n=d.n,u=(S.nodes[n.id]||0)>=n.max;d.full.visible=!u;d.used.visible=u;if(d.spark){d.spark.visible=!u&&Math.floor(t*2.5+n.tx)%3===0;d.spark.rotation.y=t*4}}
     gate.visible=!S.flags.iceOpen;boat.position.y=-.62+Math.sin(t*1.6)*.05;boat.rotation.z=Math.sin(t*1.1)*.025;
