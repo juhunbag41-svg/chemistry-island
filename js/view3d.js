@@ -405,7 +405,7 @@ function pose(c,down,roll=-1,attack=0){const b=c.body;b.rotation.x=0;b.position.
   if(down){b.rotation.x=-Math.PI/2;b.position.y=.32;b.position.z=.7;c.legs.forEach(l=>l.rotation.x=0)}
   else if(roll>=0){const a=roll*Math.PI*2,h=.72;b.rotation.x=a;b.position.y=h-h*Math.cos(a)*.75;b.position.z=-h*Math.sin(a)}
   else if(attack>0){c.arms[0].rotation.x=-1.5;c.arms[1].rotation.x=-1.5}}
-const VOL={[T.GRASS]:["#2c3652","#283250"],[T.SAND]:["#3b4568","#363f61"],[T.PLAZA]:["#394364","#343d5c"],[T.PATH]:["#4d5878","#485371"],[T.DECK]:["#6b4b35","#5f4331"]};
+const VOL={[T.GRASS]:["#2c3652","#283250"],[T.SAND]:["#3b4568","#363f61"],[T.PLAZA]:["#394364","#343d5c"],[T.PATH]:["#4d5878","#485371"],[T.DECK]:["#5a4030","#4f382a"]};
 const OCT=new THREE.OctahedronGeometry(1),DISC=new THREE.CylinderGeometry(1,1,1,72),RING=(a,b)=>new THREE.RingGeometry(a,b,96).rotateX(-Math.PI/2);
 function buildPlaza3(){
   const ground=new THREE.Group(),still=new THREE.Group(),flagList=[],ls={spire:[],rock:[],crys:[],ember:[],peb:[]};
@@ -415,7 +415,7 @@ function buildPlaza3(){
   for(let y=0;y<PH;y++)for(let x=0;x<PW;x++){
     const t=at(x,y),cx=x+.5,cz=y+.5;if(t===T.WATER)continue;
     const c=VOL[t]||VOL[T.GRASS];
-    if(t===T.DECK){part(ground,BOX,c[(x+y)&1],[cx,-.08,cz],[.98,.16,.96],false);if((x+y)%2===0)part(ground,CYL,"#2a2030",[cx,-.45,cz],[.12,.7,.12],false);continue}
+    if(t===T.DECK){part(ground,BOX,c[(x+y)&1],[cx,-.08,cz],[.98,.16,.96],false);part(ground,BOX,"#1e1620",[cx,.004,cz],[.98,.004,.05],false);if((x+y)%2===0)part(ground,CYL,"#2a2030",[cx,-.45,cz],[.12,.7,.12],false);continue}
     part(ground,BOX,c[(x+y)&1],[cx,-.08,cz],[1.002,.16,1.002],false);
     part(ground,BOX,(x+y)&1?"#232a44":"#1f253d",[cx,-.6,cz],[1,.9,1],false);
   }
@@ -466,6 +466,13 @@ function buildPlaza3(){
   // ----- 부두: 어두운 널판과 청록 등불 -----
   for(const x of[22.12,27.88])for(const z of[27.6,29.6,31.4]){part(still,CYL,iron,[x,.55,z],[.045,1.1,.045]);part(still,SPH,tealMat,[x,1.18,z],[.1,.12,.1],false)}
   for(const x of[22.12,27.88])for(const z of[24.6]){part(still,CYL,iron,[x,.55,z],[.045,1.1,.045]);part(still,SPH,tealMat,[x,1.18,z],[.1,.12,.1],false)}
+  // 부두 난간과 길의 판석·청록 눈금
+  for(const x of[22.12,27.88]){part(still,BOX,iron,[x,.88,29.5],[.04,.04,3.8]);part(still,BOX,iron,[x,.5,29.5],[.03,.03,3.8])}
+  for(let y=25;y<=26;y++)for(let x=22;x<=27;x++)part(still,BOX,(x+y)&1?"#566188":"#5d6990",[x+.5,.05,y+.5],[.92,.05,.92],false);
+  for(let z=24.7;z<=27;z+=.55)part(still,BOX,tealRing,[25,.085,z],[.1,.01,.28],false);
+  // 바다 위로 솟은 검은 바위 기둥(끝이 주황빛)
+  for(const[x,z,h]of[[3,3,3.2],[46,5,2.6],[2,26,2.4],[47,28,3],[9,34,2],[41,34.5,2.6],[30,-1.5,2.4],[16,-2,3.4]]){
+    part(still,CONE,"#232a45",[x,h/2-.5,z],[.9,h,.9]);part(still,CONE,"#2c3556",[x+.7,h*.3-.5,z+.2],[.55,h*.6,.55]);part(still,CONE,crackMat,[x,h-.62,z],[.1,.34,.1],false)}
   // ----- 바위·수정·불씨 -----
   for(const o of PLZ.objs){const x=o.tx+.5,z=o.ty+.6,r=rnd()*6.28,s=.86+rnd()*.3;
     if(o.k==="tree")ls.spire.push([x,z,s,r]);
