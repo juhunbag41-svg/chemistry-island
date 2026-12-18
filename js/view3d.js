@@ -85,6 +85,13 @@ const foam3=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opac
     const fr2=(d,c)=>{const o=offset(few,d);return{color:c,pts:o,y:o.map(()=>-.6)}};wall([fr2(.42,"#ffffff"),fr2(1,"#a8e6f4")],foam3)}}
 const sea=new THREE.Mesh(new THREE.PlaneGeometry(260,260),new THREE.MeshLambertMaterial({color:"#3fb6e2",transparent:true,opacity:.72,depthWrite:false}));sea.position.set(MW/2,-.62,MH/2);sea.rotation.x=-Math.PI/2;sea.receiveShadow=true;scene3.add(sea);
 // 풀밭을 나는 나비
+// 굴뚝 연기, 날리는 꽃잎, 바다 위 갈매기와 물결 반짝임
+const puffs=[];function buildPuffs(){const sg=new THREE.SphereGeometry(1,8,6);smokes.forEach((s,k)=>{for(let i=0;i<6;i++){const m=new THREE.Mesh(sg,new THREE.MeshBasicMaterial({color:"#fbfbf8",transparent:true,opacity:0,depthWrite:false}));scene3.add(m);puffs.push({m,s,ph:i/6+k*.13})}})}
+const PET=70,petPos=new Float32Array(PET*3),petSeed=[];for(let i=0;i<PET;i++)petSeed.push([rnd()*26,rnd()*10,rnd()*26,.35+rnd()*.5,rnd()*6.28]);
+const petGeo=new THREE.BufferGeometry();petGeo.setAttribute("position",new THREE.BufferAttribute(petPos,3));
+const petals=new THREE.Points(petGeo,new THREE.PointsMaterial({color:"#ffb8d0",size:.07,transparent:true,opacity:.85,depthWrite:false}));petals.frustumCulled=false;scene3.add(petals);
+const gulls=[];{const wg=new THREE.PlaneGeometry(.5,.12);wg.translate(.25,0,0);for(let i=0;i<5;i++){const g=new THREE.Group(),mt=new THREE.MeshBasicMaterial({color:"#ffffff",side:THREE.DoubleSide}),a=new THREE.Mesh(wg,mt),b=new THREE.Mesh(wg,mt);b.rotation.y=Math.PI;g.add(a,b);scene3.add(g);gulls.push({g,a,b,ph:i*1.26,r:1+i*.05})}}
+const glints3=[];{const gg=new THREE.OctahedronGeometry(1),gm=new THREE.MeshBasicMaterial({color:"#ffffff",transparent:true,opacity:.85});for(let i=0;i<60;i++){const m=new THREE.Mesh(gg,gm);m.position.set(-12+rnd()*(MW+24),-.58,-12+rnd()*(MH+24));m.scale.setScalar(0);scene3.add(m);glints3.push({m,ph:rnd()*6.28,sp:1+rnd()*2})}}
 const flies=[];{const wg=new THREE.PlaneGeometry(.13,.1);wg.translate(.065,0,0);
   const spots=[];for(let y=3;y<MH-3;y+=1)for(let x=3;x<MW-3;x+=1)if(OUT.tiles[ti(x,y)]===T.GRASS&&!OUT.occ[ti(x,y)]&&rnd()<.012)spots.push([x+.5,y+.5]);
   spots.slice(0,16).forEach(([x,z],i)=>{const col=["#ffd84a","#ff8aa8","#ffffff","#9ad0ff"][i%4],g=new THREE.Group(),mt=new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide}),a=new THREE.Mesh(wg,mt),b=new THREE.Mesh(wg,mt);b.rotation.y=Math.PI;g.add(a,b);scene3.add(g);flies.push({g,a,b,x,z,ph:i*1.7})})}
@@ -96,10 +103,11 @@ function treeProto(leaf){const g=new THREE.Group();
   for(let i=0;i<8;i++){const a=i/8*6.283;part(g,BALL,leaf[i%3],[Math.cos(a)*.66,1.74+(i%2)*.14,Math.sin(a)*.66],[.42,.4,.42])}
   for(let i=0;i<4;i++){const a=i/4*6.283+.6;part(g,BALL,leaf[(i+1)%3],[Math.cos(a)*.4,2.42,Math.sin(a)*.4],[.4,.38,.4])}
   part(g,BALL,leaf[2],[0,2.72,0],[.42,.4,.42]);return g}
-const lists={tree:[],apple:[],pine:[],rock:[],bush:[],tuft:[],fl:[[],[],[],[]]};
+const smokes=[];
+const lists={blossom:[],tree:[],apple:[],pine:[],rock:[],bush:[],tuft:[],fl:[[],[],[],[]]};
 const statics=new THREE.Group(),dynNodes=[],flags=[];
 for(const o of OUT.objs){const x=o.tx+.5,z=o.ty+.6,r=rnd()*6.28,s=.86+rnd()*.24;
-  if(o.k==="tree"){(o.v===2?lists.pine:o.v===1?lists.apple:lists.tree).push([x,z,s,r])}
+  if(o.k==="tree"){(o.v===2?lists.pine:o.v===1?lists.apple:(o.tx*7+o.ty*3)%11===0?lists.blossom:lists.tree).push([x,z,s,r])}
   else if(o.k==="rock")lists.rock.push([x,z,s,r]);
   else if(o.k==="bush")lists.bush.push([x,z,s,r]);
   else if(o.k==="tuft")lists.tuft.push([x,z,s,r]);
@@ -111,6 +119,7 @@ for(const o of OUT.objs){const x=o.tx+.5,z=o.ty+.6,r=rnd()*6.28,s=.86+rnd()*.24;
 }
 const protos={fl:[]};   // 광장에서도 같은 모양을 쓴다
 instances(protos.tree=treeProto(["#4fae35","#5fc03d","#74cc47"]),lists.tree);
+instances(treeProto(["#f2a0c4","#f8b8d4","#ffd2e4"]),lists.blossom);
 {const g=treeProto(["#46a02f","#5ab83a","#6cc644"]);for(let i=0;i<5;i++){const a=i*1.3+.7;part(g,SPH,"#ee6a4a",[Math.cos(a)*1,1.75+(i%3)*.25,Math.sin(a)*1],[.12,.12,.12])}instances(protos.apple=g,lists.apple)}
 {const g=new THREE.Group();part(g,CYL,"#7a5238",[0,.35,0],[.16,.7,.16]);[[.86,1,1.05,"#2f7d4a"],[.68,.95,1.65,"#38905a"],[.46,.85,2.2,"#43a263"]].forEach(([w,h,y,c])=>{part(g,CONE,c,[0,y,0],[w,h,w]);part(g,CONE,"#f4faff",[0,y+h*.3,0],[w*.45,h*.42,w*.45])});instances(g,lists.pine)}
 {const g=new THREE.Group();part(g,ROCK,"#8f9a9c",[0,.25,0],[.42,.32,.42]);part(g,ROCK,"#a8b2b6",[.25,.14,.2],[.22,.18,.22]);instances(protos.rock=g,lists.rock)}
@@ -126,7 +135,7 @@ function house(b){const g=group(b.tx,0,b.ty,statics),roof={home:"#e8794a",kitche
   const rf=part(g,PYR,roof,[2.5,2.85,1.5],null);rf.scale.set(3.75,1.75,2.5);rf.geometry=PYR.clone().rotateY(Math.PI/4);
   part(g,BOX,"#9b6b43",[2.5,.6,3.03],[.9,1.2,.1]);part(g,SPH,"#ffd84a",[2.78,.6,3.1],[.06,.06,.06]);
   for(const x of[.95,4.05]){part(g,BOX,"#ffffff",[x,1.15,3.02],[.95,.75,.06]);part(g,BOX,M("#9fdcf3",{emissive:"#245468"}),[x,1.15,3.05],[.8,.6,.04])}
-  part(g,CYL,"#a85a40",[3.9,3,.9],[.22,.9,.22]);
+  part(g,CYL,"#a85a40",[3.9,3,.9],[.22,.9,.22]);smokes.push({x:b.tx+3.9,y:3.6,z:b.ty+.9,ph:smokes.length*.37});
   for(const x of[.5,1.4,3.6,4.5]){part(g,BOX,"#b07a4a",[x,.16,3.55],[.6,.3,.4]);part(g,BALL,"#4fb040",[x,.45,3.55],[.28,.22,.22])}
   part(g,BOX,"#d9b57e",[2.5,.02,3.55],[1,.05,.9],false)}
 function prop(o,parent=statics){const g=group(o.tx,0,o.ty,parent),w=o.tw,k=o.k;
@@ -512,6 +521,11 @@ function draw(){
   clouds.forEach((c,i)=>{c.position.x+=dt*(.2+i*.015);if(c.position.x>MW+20)c.position.x=-20});
   for(const f of flies){const t=T3*.5+f.ph;f.g.position.set(f.x+Math.sin(t*1.3)*1.8,.55+Math.sin(T3*2.2+f.ph)*.18,f.z+Math.cos(t)*1.6);f.g.rotation.y=-Math.atan2(Math.cos(t*1.3),-Math.sin(t))+Math.PI/2;const w=Math.sin(T3*16+f.ph)*.9;f.a.rotation.z=w;f.b.rotation.z=-w}
   foam3.opacity=.34+Math.sin(T3*1.3)*.1;paintSky3(dayTint());
+  if(!puffs.length)buildPuffs();
+  for(const p of puffs){const u=(T3*.2+p.ph)%1;p.m.position.set(p.s.x+u*.7+Math.sin(u*6+p.ph*9)*.08,p.s.y+u*2.4,p.s.z-u*.2);p.m.scale.setScalar(.14+u*.45);p.m.material.opacity=Math.sin(u*Math.PI)*.36}
+  {const px=P.x/16,pz=P.y/16,w=(v,c)=>((v-c+13)%26+26)%26-13+c;for(let i=0;i<PET;i++){const s=petSeed[i];petPos[i*3]=w(s[0]+Math.sin(T3*.5+s[4])*.9+T3*.3,px);petPos[i*3+1]=10-((s[1]+T3*s[3])%10);petPos[i*3+2]=w(s[2]+Math.cos(T3*.4+s[4])*.7,pz)}petGeo.attributes.position.needsUpdate=true}
+  for(const g of gulls){const t=T3*.12+g.ph,cx=MW/2,cz=MH/2,rx=MW*.62*g.r,rz=MH*.7*g.r;g.g.position.set(cx+Math.cos(t)*rx,5.5+Math.sin(T3*.7+g.ph)*.8,cz+Math.sin(t)*rz);g.g.rotation.y=-t-Math.PI/2;const f=Math.sin(T3*5+g.ph*3)*.5;g.a.rotation.z=f;g.b.rotation.z=-f}
+  for(const g of glints3)g.m.scale.setScalar(Math.max(0,Math.sin(T3*g.sp+g.ph))**4*.09);
   light(scene3,hemi,sun);follow(dt,sun);
   renderer.render(scene3,camera);
 }
