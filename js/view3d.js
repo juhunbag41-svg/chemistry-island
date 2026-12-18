@@ -470,8 +470,42 @@ function drawPlaza(dt){
   light(plzScene,plzHemi,plzSun);follow(dt,plzSun);
   renderer.render(plzScene,camera);
 }
+// ---------- 섬 껍데기(채굴섬 등): 타일 윤곽을 둥글게 따라 가는 땅 겹, 각진 절벽, 투명한 바다와 물거품 ----------
+function islandShell(sc,W,H,tt,cfg){
+  const inb=(x,y)=>x>=0&&y>=0&&x<W&&y<H,T_=(x,y)=>inb(x,y)?tt(x,y):T.WATER;
+  const trace=inside=>{const next=new Map(),key=(x,y)=>x+","+y,edge=(ax,ay,bx,by)=>{const k=key(ax,ay);if(!next.has(k))next.set(k,[]);next.get(k).push([bx,by])};
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(!inside(x,y))continue;
+      if(!inside(x,y-1))edge(x,y,x+1,y);if(!inside(x+1,y))edge(x+1,y,x+1,y+1);if(!inside(x,y+1))edge(x+1,y+1,x,y+1);if(!inside(x-1,y))edge(x,y+1,x,y)}
+    const loops=[];while(next.size){const first=next.keys().next().value,pts=[];let p=first.split(",").map(Number);for(;;){const k=key(...p),a=next.get(k);if(!a)break;pts.push(p);p=a.pop();if(!a.length)next.delete(k)}if(pts.length>3)loops.push(pts)}return loops};
+  const round=pts=>{let q=pts.map((p,i)=>{const n=pts[(i+1)%pts.length];return[(p[0]+n[0])/2,(p[1]+n[1])/2]});
+    for(let r=0;r<2;r++){const o=[];q.forEach((p,i)=>{const n=q[(i+1)%q.length];o.push([p[0]*.75+n[0]*.25,p[1]*.75+n[1]*.25],[p[0]*.25+n[0]*.75,p[1]*.25+n[1]*.75])});q=o}return q};
+  const offset=(q,d)=>q.map((p,i)=>{const a=q[(i+q.length-1)%q.length],b=q[(i+1)%q.length],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[p[0]+dy/l*d,p[1]-dx/l*d]});
+  const area=q=>{let a=0;q.forEach((p,i)=>{const n=q[(i+1)%q.length];a+=p[0]*n[1]-n[0]*p[1]});return a/2};
+  const inPoly=(pt,q)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const a=q[i],b=q[j];if((a[1]>pt[1])!==(b[1]>pt[1])&&pt[0]<(b[0]-a[0])*(pt[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+  let fs=cfg.seed||211;const fr=()=>(fs=(fs*16807)%2147483647)/2147483647;
+  const faceted=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide});
+  const foam=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.4,depthWrite:false,side:THREE.DoubleSide});
+  const wall=(rings,mat)=>{const pos=[],col=[];const push=(p,y,c)=>{pos.push(p[0],y,p[1]);col.push(c.r,c.g,c.b)};
+    for(let r=0;r+1<rings.length;r++){const A=rings[r],B=rings[r+1],ca=new THREE.Color(A.color),cb=new THREE.Color(B.color),n=A.pts.length;
+      for(let i=0;i<n;i++){const j=(i+1)%n,sh=mat?1:.92+fr()*.16,c1=ca.clone().multiplyScalar(sh),c2=cb.clone().multiplyScalar(sh);
+        push(A.pts[i],A.y[i],c1);push(B.pts[i],B.y[i],c2);push(A.pts[j],A.y[j],c1);push(A.pts[j],A.y[j],c1);push(B.pts[i],B.y[i],c2);push(B.pts[j],B.y[j],c2)}}
+    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
+    const m=new THREE.Mesh(g,mat||faceted);m.receiveShadow=!mat;if(mat)m.renderOrder=2;sc.add(m)};
+  const land=(x,y)=>cfg.land(T_(x,y));
+  for(const pts of trace(land)){const q=round(pts),few=q.filter((_,i)=>i%4===0),ring=(d,y,j,color)=>{const o=offset(few,d);return{color,pts:o.map(([x,z])=>[x+(fr()-.5)*j,z+(fr()-.5)*j]),y:o.map(()=>y+(fr()-.5)*j*.5)}};
+    const c=cfg.wall;wall([ring(.1,-.1,0,c[0]),ring(.08,-.3,.05,c[1]),ring(.02,-.85,.3,c[2]),ring(-.4,-1.8,.5,c[3]),ring(-1,-3.2,.6,c[4]),ring(-1.8,-4.8,.7,c[5])]);
+    const fr2=(d,cc)=>{const o=offset(few,d);return{color:cc,pts:o,y:o.map(()=>-.6)}};wall([fr2(.42,"#ffffff"),fr2(1,"#a8e6f4")],foam)}
+  const layer=(inside,top,depth,color,grow)=>{const L=trace(inside).map(pts=>offset(round(pts),grow)),outers=[],holes=[];
+    for(const q of L)(area(q)>0?outers:holes).push(q);
+    const shapes=outers.map(q=>({q,a:area(q),sh:new THREE.Shape(q.map(([x,y])=>new THREE.Vector2(x,y)))}));
+    for(const h of holes){const o=shapes.filter(s=>inPoly(h[0],s.q)).sort((a,b)=>a.a-b.a)[0];if(o)o.sh.holes.push(new THREE.Path(h.map(([x,y])=>new THREE.Vector2(x,y))))}
+    for(const s of shapes){const geo=new THREE.ExtrudeGeometry(s.sh,{depth,bevelEnabled:false});geo.rotateX(Math.PI/2);const m=part(sc,geo,color,[0,top,0],null,false);m.receiveShadow=true}};
+  for(const[test,top,color,grow]of cfg.layers)layer((x,y)=>test(T_(x,y)),top,.2,color,grow);
+  const sea=new THREE.Mesh(new THREE.PlaneGeometry(260,260),new THREE.MeshLambertMaterial({color:"#3fb6e2",transparent:true,opacity:.72,depthWrite:false}));sea.position.set(W/2,-.62,H/2);sea.rotation.x=-Math.PI/2;sea.receiveShadow=true;sc.add(sea);
+  return foam;
+}
 // ---------- 채굴섬(4단계): 처음 들어갈 때 한 번 만든다. 충돌은 2D 의 MINE.solid 그대로이고 여기서는 모양만 세운다. ----------
-const mineScene=new THREE.Scene();mineScene.background=new THREE.Color("#a9dcff");mineScene.fog=new THREE.Fog("#bfe6ff",30,58);
+const mineScene=new THREE.Scene();mineScene.background=sky3Tex;mineScene.fog=new THREE.Fog("#bfe6ff",34,72);
 const mineHemi=new THREE.HemisphereLight("#ffffff","#8fbf6a",1.5),mineSun=new THREE.DirectionalLight("#fff2d6",2.1);
 mineSun.castShadow=true;mineSun.shadow.mapSize.set(1536,1536);Object.assign(mineSun.shadow.camera,{left:-17,right:17,top:17,bottom:-17,near:1,far:60});mineSun.shadow.bias=-.0004;mineSun.shadow.normalBias=.03;
 mineScene.add(mineHemi,mineSun,mineSun.target);
@@ -489,6 +523,9 @@ function mineProp(o,still,out){
     for(const[a,b,s]of[[-1.25,2.62,.34],[.2,2.7,.46],[1.2,2.6,.3]])part(g,ROCK,"#857a6c",[a,b,-.2],[s,s*.7,s]);
     part(g,BOX,"#2a2434",[0,.7,.92],[1.7,1.4,.06]);part(g,BOX,"#2a2434",[0,1.52,.92],[1.3,.28,.06]);part(g,BOX,"#2a2434",[0,1.74,.92],[.8,.18,.06]);
     for(const s of[-1,1])part(g,BOX,"#4f463e",[s*.95,.8,.96],[.18,1.6,.14]);
+    part(g,BOX,"#4f463e",[0,1.65,.96],[2.1,.16,.14]);
+    for(const s of[-1,1]){part(g,CYL,"#3e434b",[s*1.15,1.5,1.05],[.03,.4,.03]);part(g,SPH,M("#ffe9b8",{emissive:"#ffb040"}),[s*1.15,1.22,1.05],[.1,.13,.1],false)}
+    {const pl=new THREE.PointLight("#8a7cff",1.8,8);pl.position.set(x+1.5,1,z+1.8);mineScene.add(pl);out.cave=pl}
     for(const[a,b,c,k]of[[-.55,.24,"#7ac8ff",.2],[.6,.9,"#a99cff",.17],[.05,.12,"#a99cff",.11]])part(g,new THREE.OctahedronGeometry(1),M(c,{emissive:"#334"}),[a,b,.98],[k*.55,k*1.5,k*.4],false)
   }else if(o.sub==="post"){const g=group(x+.5,0,z+.6,still);
     part(g,CYL,"#8a5a34",[0,.36,0],[.09,.72,.09]);part(g,CYL,"#d4a066",[0,.74,0],[.11,.06,.11]);part(g,CYL,"#e86a6a",[0,.55,0],[.105,.09,.105])
@@ -498,7 +535,9 @@ function mineProp(o,still,out){
     part(g,BOX,"#4a3a2c",[0,.46,.87],[1,.92,.05]);for(const s of[-1,1])part(g,BOX,"#f2e8d0",[s*.62,.46,.9],[.24,.92,.08]);
     part(g,BOX,"#b07a4a",[0,.34,.98],[.72,.1,.3]);part(g,CYL,"#cfe8ff",[-.14,.56,.98],[.1,.3,.1]);part(g,SPH,"#6fd0ea",[-.14,.5,1],[.09,.09,.09]);
     part(g,CYL,"#6a4424",[0,2.45,0],[.04,.6,.04]);part(g,BOX,"#e86a6a",[.22,2.62,0],[.44,.24,.04]);
-    out.lamp=part(mineScene,SPH,new THREE.MeshBasicMaterial({color:"#8ee08e"}),[x+1.72,.52,z+2],[.07,.07,.07],false)
+    out.lamp=part(mineScene,SPH,new THREE.MeshBasicMaterial({color:"#8ee08e"}),[x+1.72,.52,z+2],[.07,.07,.07],false);
+    part(g,CYL,"#4a4a50",[1.05,.7,.95],[.03,1.4,.03],false);part(g,SPH,M("#ffe9b8",{emissive:"#ffb040"}),[1.05,1.35,.95],[.12,.15,.12],false);
+    {const pl=new THREE.PointLight("#ffb860",0,7);pl.position.set(x+2.55,1.5,z+1.95);mineScene.add(pl);out.tentLight=pl}
   }else if(o.sub==="cart"){const g=group(x+1,0,z+.55,still);
     part(g,BOX,"#7a5636",[0,.45,0],[1.6,.46,.74]);part(g,BOX,"#b98a5c",[0,.7,0],[1.68,.08,.82]);
     for(const[a,b,s,c]of[[-.45,.8,.24,"#8d8278"],[.02,.9,.32,"#a59a8e"],[.46,.8,.22,"#8d8278"]])part(g,ROCK,c,[a,b,0],[s,s*.8,s]);
@@ -513,12 +552,15 @@ function buildMine3(){
     const c=t===T.PLAZA?STONE[h%4]:(COL[t]||COL[T.GRASS])[(x+y)&1];
     if(t===T.DECK){part(ground,BOX,c,[cx,-.08,cz],[.98,.16,.96],false);if((x+y)%2===0)part(ground,CYL,"#7a4a24",[cx,-.45,cz],[.12,.7,.12],false);continue}
     part(ground,BOX,c,[cx,-.08,cz],[1.002,.16,1.002],false);
-    part(ground,BOX,(x+y)&1?"#d9a66b":"#c8915a",[cx,-.6,cz],[1,.9,1],false);
-    if(t===T.PLAZA&&h%6===0)part(ground,ROCK,"#9c907e",[x+.2+(h%7)*.09,.01,y+.2+((h>>>4)%7)*.09],[.09,.04,.08],false);
-    if(t===T.GRASS)for(const[dx,dz]of[[0,1],[1,0],[-1,0]])if(mtile(x+dx,y+dz)===T.WATER)for(let i=-1;i<=1;i++)part(ground,BALL,"#6fbb3f",[cx+dx*.47+(dz?i*.33:0),-.14,cz+dz*.47+(dx?i*.33:0)],[.19,.14,.19],false);
+    if(t===T.PLAZA&&h%6===0)part(ground,ROCK,"#9c907e",[x+.2+(h%7)*.09,.06,y+.2+((h>>>4)%7)*.09],[.09,.04,.08],false);
   }
   bake(ground,mineScene);
-  const s2=part(mineScene,new THREE.PlaneGeometry(260,260),"#4fc3e8",[MIW/2,-.62,MIH/2],null,false);s2.rotation.x=-Math.PI/2;
+  {const blot=[[],[],[]],disc=new THREE.CircleGeometry(1,14).rotateX(-Math.PI/2);
+    for(let y=1;y<MIH-1;y++)for(let x=1;x<MIW-1;x++)if(mtile(x,y)===T.PLAZA&&rnd()<.09)blot[(rnd()*3)|0].push([x+rnd(),y+rnd(),.7+rnd()*1.1,0,.07]);
+    [["#8a7e6e",.38],["#cfc3ad",.4],["#a69a88",.3]].forEach(([c,a],i)=>{const g=new THREE.Group();part(g,disc,M(c,{transparent:true,opacity:a,depthWrite:false}),[0,0,0],null,false);instances(g,blot[i],mineScene)})}
+  out.foam=islandShell(mineScene,MIW,MIH,mtile,{land:t=>t!==T.WATER&&t!==T.DECK,seed:97,
+    wall:["#78c844","#b9a98f","#a39178","#7e6e60","#5f5360","#463e4c"],
+    layers:[[t=>t===T.SAND||t===T.GRASS||t===T.PATH||t===T.PLAZA,.012,"#efd39c",.1],[t=>t===T.GRASS,.022,"#8fd353",.1],[t=>t===T.PATH,.032,"#d9b57e",.06],[t=>t===T.PLAZA,.042,"#b5a995",.05]]});
   for(const o of MINE.objs){const x=o.tx+.5,z=o.ty+.6,r=rnd()*6.28,s=.86+rnd()*.24;
     if(o.k==="tree")ls.tree.push([x,z,s,r]);
     else if(o.k==="rock")ls.rock.push([x,z,s,r]);
@@ -531,7 +573,31 @@ function buildMine3(){
   }
   for(const k of["tree","rock","bush","tuft"])instances(protos[k],ls[k],mineScene);
   ls.fl.forEach((l,i)=>instances(protos.fl[i],l,mineScene));
+  // 동굴 앞 광차 철길, 나무 상자·통, 광석 더미, 광장 가장자리 등불
+  {const g=group(0,0,0,still);
+    for(let z=8.3;z<15.5;z+=.5)part(g,BOX,"#6a4a2c",[25.5,.04,z],[1.15,.05,.16],false);
+    for(const dx of[-.38,.38])part(g,BOX,"#8a8f98",[25.5+dx,.1,11.9],[.06,.05,7.4],false);
+    part(g,BOX,"#c8b08a",[25.5,.07,15.7],[1.4,.1,.12],false);
+    const crate=(x,z,r,sc=1)=>{const c=group(x,0,z,still);c.rotation.y=r;part(c,BOX,"#b98a5c",[0,.22*sc,0],[.46*sc,.44*sc,.46*sc]);part(c,BOX,"#7a5636",[0,.22*sc,0],[.5*sc,.06*sc,.5*sc]);part(c,BOX,"#7a5636",[0,.22*sc,0],[.06*sc,.46*sc,.5*sc])};
+    crate(22.4,8.7,.3);crate(23.05,8.55,-.2,.8);crate(22.7,9.2,.6,.7);crate(29.2,8.7,-.4);
+    const barrel=(x,z)=>{const b=group(x,0,z,still);part(b,CYL,"#8a5a34",[0,.3,0],[.22,.6,.22]);part(b,CYL,"#4a3a2c",[0,.18,0],[.235,.05,.235]);part(b,CYL,"#4a3a2c",[0,.44,0],[.235,.05,.235])};
+    barrel(28.5,8.9);barrel(29.8,9.2);
+    for(const[x,z,c]of[[21.2,9.4,"#9a7a62"],[30.6,9.6,"#8d8278"],[20.4,12.2,"#a59a8e"]]){const p=group(x,0,z,still);for(let i=0;i<5;i++)part(p,ROCK,c,[(i%3-1)*.16,.1+(i>2?.14:0),(i%2)*.14-.07],[.2,.16,.2]);part(p,ROCK,"#d9784a",[.04,.26,.02],[.08,.06,.06])}
+    // 광장 가장자리 등불 기둥
+    for(const[x,z]of[[18.6,13.4],[32.4,13.4],[18.6,18.4],[32.4,18.4]]){const l=group(x,0,z,still);part(l,CYL,"#4a4a50",[0,.55,0],[.04,1.1,.04]);part(l,BOX,"#4a4a50",[0,1.12,0],[.2,.05,.2]);part(l,SPH,lampMat,[0,1.0,0],[.11,.14,.11],false);
+      const pool=part(mineScene,new THREE.CircleGeometry(1.6,20).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:"#ffd27a",transparent:true,opacity:0,depthWrite:false}),[x,.06,z],null,false);(out.pools=out.pools||[]).push(pool)}
+  }
   bake(still,mineScene);
+  // 절벽 위 발광 수정 무더기
+  {const cg=new THREE.Group(),oct=new THREE.OctahedronGeometry(1);let n=0;
+    for(const o of MINE.objs)if(o.k==="mn"&&o.sub==="cliff"&&(o.tx*5+o.ty*3)%7===0&&n++<14){const h2=hh(o.tx,o.ty,63),top=1.15+(h2%7)*.09,c=["#7ac8ff","#a99cff","#8ee0d0"][h2%3];
+      for(let i=0;i<3;i++){const k=.12+i*.05;part(cg,oct,M(c,{emissive:c,emissiveIntensity:.55}),[o.tx+.3+i*.22,top+.2+k,o.ty+.55],[k*.55,k*1.6,k*.45],false)}}
+    mineScene.add(cg)}
+  // 먼지(플레이어 둘레), 바다 반짝임
+  {const N_=70,pos=new Float32Array(N_*3);out.dust={pos,seed:Array.from({length:N_},()=>[rnd()*24-12,rnd()*5,rnd()*24-12,.2+rnd()*.5,rnd()*6.28])};
+    const gg=new THREE.BufferGeometry();gg.setAttribute("position",new THREE.BufferAttribute(pos,3));out.dust.pts=new THREE.Points(gg,new THREE.PointsMaterial({color:"#e8dcc4",size:.06,transparent:true,opacity:.55,depthWrite:false}));out.dust.pts.frustumCulled=false;mineScene.add(out.dust.pts)}
+  {const geo=new THREE.PlaneGeometry(.5,.05).rotateX(-Math.PI/2),mt=new THREE.MeshBasicMaterial({color:"#ffffff",transparent:true,opacity:.7,depthWrite:false});out.glints=[];
+    for(let i=0;i<50;i++){const m=new THREE.Mesh(geo,mt.clone());const x=rnd()*MIW,z=rnd()*MIH;if(mtile(Math.floor(x),Math.floor(z))!==T.WATER){i--;continue}m.position.set(x,-.58,z);m.userData.ph=rnd()*6.28;mineScene.add(m);out.glints.push(m)}}
   return out;
 }
 function drawMine(dt){
@@ -540,6 +606,12 @@ function drawMine(dt){
   for(const d of mine3.nodes){const n=d.n,u=(S.nodes[n.id]||0)>=n.max;d.full.visible=!u;d.used.visible=u;
     d.g.position.x=n.tx+.5+(shakeT[n.id]>0?Math.sin(T3*60)*.06:0);if(d.spark){d.spark.visible=!u&&Math.floor(T3*2.5+n.tx)%3===0;d.spark.rotation.y=T3*4}}
   if(mine3.lamp)mine3.lamp.visible=Math.floor(T3*2)%2===0;
+  if(mine3.foam)mine3.foam.opacity=.34+Math.sin(T3*1.3)*.1;paintSky3(dayTint());
+  {const n=nightAmt();lampMat.emissive.set("#ffb040");lampMat.emissiveIntensity=.25+n*1.6;if(mine3.pools)for(const p of mine3.pools){p.material.opacity=n*.2*(.92+Math.sin(T3*3+p.position.x)*.08);p.visible=n>.02}}
+  if(mine3.cave)mine3.cave.intensity=1.5+Math.sin(T3*1.7)*.4;
+  if(mine3.tentLight)mine3.tentLight.intensity=nightAmt()*2.2;
+  if(mine3.dust){const d=mine3.dust,p=d.pos;d.seed.forEach((q,i)=>{p[i*3]=hero.g.position.x+((q[0]+T3*q[3]*.6+12)%24)-12;p[i*3+1]=.3+((q[1]+T3*q[3]*.2)%4);p[i*3+2]=hero.g.position.z+q[2]+Math.sin(T3*.5+q[4])*.6});d.pts.geometry.attributes.position.needsUpdate=true}
+  if(mine3.glints)for(const m of mine3.glints){const k=Math.max(0,Math.sin(T3*2+m.userData.ph));m.material.opacity=.75*k*k}
   light(mineScene,mineHemi,mineSun);follow(dt,mineSun);
   renderer.render(mineScene,camera);
 }
