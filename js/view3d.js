@@ -580,7 +580,8 @@ function buildMine3(){
     barrel(28.5,8.9);barrel(29.8,9.2);
     for(const[x,z,c]of[[21.2,9.4,"#9a7a62"],[30.6,9.6,"#8d8278"],[20.4,12.2,"#a59a8e"]]){const p=group(x,0,z,still);for(let i=0;i<5;i++)part(p,ROCK,c,[(i%3-1)*.16,.1+(i>2?.14:0),(i%2)*.14-.07],[.2,.16,.2]);part(p,ROCK,"#d9784a",[.04,.26,.02],[.08,.06,.06])}
     // 광장 가장자리 등불 기둥
-    for(const[x,z]of[[18.6,13.4],[32.4,13.4],[18.6,18.4],[32.4,18.4]]){const l=group(x,0,z,still);part(l,CYL,"#4a4a50",[0,.55,0],[.04,1.1,.04]);part(l,BOX,"#4a4a50",[0,1.12,0],[.2,.05,.2]);part(l,SPH,lampMat,[0,1.0,0],[.11,.14,.11],false)}
+    for(const[x,z]of[[18.6,13.4],[32.4,13.4],[18.6,18.4],[32.4,18.4]]){const l=group(x,0,z,still);part(l,CYL,"#4a4a50",[0,.55,0],[.04,1.1,.04]);part(l,BOX,"#4a4a50",[0,1.12,0],[.2,.05,.2]);part(l,SPH,lampMat,[0,1.0,0],[.11,.14,.11],false);
+      const pool=part(mineScene,new THREE.CircleGeometry(1.6,20).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:"#ffd27a",transparent:true,opacity:0,depthWrite:false}),[x,.06,z],null,false);(out.pools=out.pools||[]).push(pool)}
   }
   bake(still,mineScene);
   // 절벽 위 발광 수정 무더기
@@ -602,6 +603,7 @@ function drawMine(dt){
     d.g.position.x=n.tx+.5+(shakeT[n.id]>0?Math.sin(T3*60)*.06:0);if(d.spark){d.spark.visible=!u&&Math.floor(T3*2.5+n.tx)%3===0;d.spark.rotation.y=T3*4}}
   if(mine3.lamp)mine3.lamp.visible=Math.floor(T3*2)%2===0;
   if(mine3.foam)mine3.foam.opacity=.34+Math.sin(T3*1.3)*.1;paintSky3(dayTint());
+  {const n=nightAmt();lampMat.emissive.set("#ffb040");lampMat.emissiveIntensity=.25+n*1.6;if(mine3.pools)for(const p of mine3.pools){p.material.opacity=n*.3*(.92+Math.sin(T3*3+p.position.x)*.08);p.visible=n>.02}}
   if(mine3.cave)mine3.cave.intensity=1.5+Math.sin(T3*1.7)*.4;
   if(mine3.tentLight)mine3.tentLight.intensity=nightAmt()*2.2;
   if(mine3.dust){const d=mine3.dust,p=d.pos;d.seed.forEach((q,i)=>{p[i*3]=hero.g.position.x+((q[0]+T3*q[3]*.6+12)%24)-12;p[i*3+1]=.3+((q[1]+T3*q[3]*.2)%4);p[i*3+2]=hero.g.position.z+q[2]+Math.sin(T3*.5+q[4])*.6});d.pts.geometry.attributes.position.needsUpdate=true}
