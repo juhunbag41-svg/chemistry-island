@@ -46,7 +46,7 @@ export function makeBattle3(plzScene,{M,part,eyes,BOX,SPH,BALL,CONE,CYL}){
     if(o.ch){const b=m.blob=new THREE.Group();m.g.add(b);part(b,SPH,M("#96d7f5",{transparent:true,opacity:.92,emissive:"#255a70"}),[0,0,0],[1,.9,1],false);eyes(b,.1,.92,.34)}
     return m});
   const hazUp=(m,o)=>{const C=BT_CFG,warn=o.t<C.hzWarn,p=clamp(o.t/C.hzWarn,0,1),blink=Math.floor(o.t*8)%2,q=clamp((o.t-C.hzWarn)/C.hzBurst,0,1);
-    m.g.position.set(o.x/16,0,o.y/16);
+    m.g.position.set(o.x/16,0,o.y/16);const hs=(o.r||C.hzR)/C.hzR;m.g.scale.set(hs,1,hs);
     m.dark.visible=m.mark.visible=warn;m.ring.visible=warn;
     m.ring.scale.setScalar(R_+.1+Math.sin(BT.t*8)*.05);m.ring.material.color.set(blink?"#fff0a0":"#ff684f");
     m.fill.scale.setScalar(Math.max(.01,warn?R_*p:R_));m.fill.material.color.set(warn?"#ff4c34":o.t<C.hzWarn+C.hzBurst?"#ffd08a":"#ffffff");m.fill.material.opacity=warn?.18+.32*p:o.t<C.hzWarn+C.hzBurst?.95-.4*q:.18;
