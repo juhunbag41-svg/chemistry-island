@@ -1042,12 +1042,15 @@ function movePlayer(dt){
   P.running=false;
   let ax=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0),ay=(keys.ArrowDown||keys.KeyS?1:0)-(keys.ArrowUp||keys.KeyW?1:0);
   if(BT.on&&(BT.down>0||BT.roll>0)){P.moving=false;return}   // 쓰러졌거나 구르는 중에는 걷지 않는다
+  const tank=!!(window.VIEW3D&&VIEW3D.tank(scene)),turning=tank&&ax;
+  if(turning){P.dir=VIEW3D.tankTurn(ax,dt);ax=0}   // 3D 따라가기: 왼쪽·오른쪽은 제자리 회전, 위·아래만 걷는다
   P.moving=!!(ax||ay);
   const want=!!(keys.ShiftLeft||keys.ShiftRight||runOn)&&!BT.on;   // 레이드 전투 중에는 달리지 않는다(구르기 균형 유지)
   if(!want)runWarned=false;
   if(!P.moving){if(window.VIEW3D)VIEW3D.release();return}
   if(ax&&ay){ax*=.7071;ay*=.7071}
-  if(window.VIEW3D&&VIEW3D.rotates(scene))[ax,ay]=VIEW3D.steer(ax,ay);   // 3D 섬·광장에서는 방향키가 카메라 기준
+  if(tank)[ax,ay]=VIEW3D.tankMove(ay);
+  else if(window.VIEW3D&&VIEW3D.rotates(scene))[ax,ay]=VIEW3D.steer(ax,ay);   // 3D 섬·광장에서는 방향키가 카메라 기준
   if(Math.abs(ax)>=Math.abs(ay))P.dir=ax>0?2:1;else P.dir=ay>0?0:3;
   const run=want&&S.food>RUN.min,sp=(run?RUN.run:RUN.walk)*coldMul()*dt,ox=P.x,oy=P.y;
   let nx=P.x+ax*sp;if(!boxHit(nx,P.y))P.x=nx;
