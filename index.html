@@ -294,7 +294,7 @@ const ITEMS={
  sand:{n:"모래",e:"🏖️",p:1,d:"해변에서 판 고운 모래. 유리병의 재료."},
  stick:{n:"나뭇가지",e:"🪵",p:2,d:"나무를 흔들면 떨어진다. 제작 재료."},
  ironore:{n:"철광석",e:"🪨",p:6,d:"산화 철이 많이 든 붉은 돌. 채굴섬의 채석장에서 캔다. 철은 이 광석에서 산소를 떼어 내(환원) 얻는다."},
- starore:{n:"별빛 광석",e:"✨",p:20,d:"밤하늘처럼 반짝이는 게임 속 가상의 광물. 채굴섬의 수정 동굴 입구에서 캐거나, 유물의 연대를 아주 정확하게 알아내면 받는다."},
+ starore:{n:"별빛 광석",e:"✨",p:20,d:"밤하늘처럼 반짝이는 게임 속 가상의 광물. 채굴섬 수정 동굴 안쪽에서 캐거나, 유물의 연대를 아주 정확하게 알아내면 받는다."},
  iron:{n:"철",e:"🔩",p:15,d:"철광석의 산화 철에서 산소를 떼어 내(환원) 얻은 철. 용광로에서는 숯(탄소)에서 생긴 일산화 탄소가 산소를 가져간다: Fe₂O₃ + 3CO → 2Fe + 3CO₂."},
  sword_iron:{n:"철검",e:"🗡️",p:60,atk:1,d:"철로 만든 검."},
  sword_star:{n:"별빛 검",e:"⚔️",p:120,atk:2,d:"별빛 광석을 섞어 벼린 검."},
@@ -353,7 +353,8 @@ const CONCEPTS={
  cold:{t:"추위와 감기",x:"감기는 바이러스에 감염되어 걸리는 병이고, 추위 자체가 원인은 아니다. 다만 몸이 차가워지면 코와 목의 방어 작용이 약해져 바이러스에 지기 쉬워진다. 게임의 감기약은 가상의 약이며, 실제 감기는 쉬면서 증상을 돌본다."},
  oxidation:{t:"철의 산화와 발열",x:"철이 산소와 만나 녹스는 반응(산화)은 열을 내는 발열 반응이다. 손난로는 철을 가루로 만들어 공기와 닿는 면적을 넓히고, 소금물로 반응을 빠르게 해 짧은 시간에 따뜻해진다."},
  freezing:{t:"어는점 내림",x:"물에 다른 물질이 녹으면 순수한 물(0 °C)보다 낮은 온도에서 언다. 그래서 눈에 소금을 뿌리면 영하에서도 녹는다. 소금(NaCl)은 Na⁺·Cl⁻ 두 입자로 나뉘어 효과가 크다. 다만 아주 추우면(약 −21 °C 아래) 소금으로는 녹지 않는다."},
- halflife:{t:"반감기와 연대 측정",x:"방사성 탄소(C-14)는 약 5730년마다 절반으로 줄어든다. 생물은 죽은 뒤 C-14를 새로 받아들이지 않으므로, 남은 비율로 나무·뼈·천 같은 유물의 연대를 알 수 있다. t = 5730 × log₂(100 ÷ 남은 %). 금속이나 돌에는 이 방법을 쓸 수 없다."}
+ halflife:{t:"반감기와 연대 측정",x:"방사성 탄소(C-14)는 약 5730년마다 절반으로 줄어든다. 생물은 죽은 뒤 C-14를 새로 받아들이지 않으므로, 남은 비율로 나무·뼈·천 같은 유물의 연대를 알 수 있다. t = 5730 × log₂(100 ÷ 남은 %). 금속이나 돌에는 이 방법을 쓸 수 없다."},
+ solubility:{t:"용해도와 결정 석출",x:"용해도는 일정한 온도에서 용매 100 g에 최대로 녹는 용질의 g 수다. 고체는 대체로 온도가 높을수록 용해도가 커서, 뜨거울 때 많이 녹인 용액(포화)을 식히면 용해도를 넘는 만큼이 결정으로 석출된다. 설탕(자당)은 온도에 따라 용해도가 크게 변해 식히면 결정이 잘 나오지만, 소금(NaCl)은 거의 변하지 않아 물을 증발시켜야 결정을 얻는다."}
 };
 // ----- 유물(채굴섬 발굴터) : org=생물에서 온 것(C-14 로 잴 수 있음) -----
 const RELICS={
@@ -1203,6 +1204,39 @@ function winHeatPack(){
         +`q = m·c·ΔT → ${(L.qFood/1000).toFixed(1)} kJ = ${HP_FOOD.m} g × ${HP_FOOD.c} J/g·°C × ΔT → 식량 온도 <b>${L.T.toFixed(0)} °C</b> (처음 ${HP_FOOD.t0} °C)<br>`
         +(L.limit==="water"?`⚠ <b>물이 부족</b>해 산화 칼슘 약 ${L.leftCaO.toFixed(0)} g이 반응하지 못했어요.`:"산화 칼슘이 모두 반응했어요(물은 충분).");b.append(c)}
     b.append(el("div","note","⚠ 게임 속 이론 모형이에요. 실제 산화 칼슘은 피부와 눈에 위험하니 직접 만들지 마세요. 전달 비율(70%·35%)은 비교용 값이에요."));
+  },620);
+}
+// ----- 수정 동굴의 결정 연못: 용해도와 결정 석출 실험(재료를 쓰지 않는 모형 실험) -----
+// 용해도(g/물 100 g): 0·20·40·60·80·100 °C 값(교과서·CRC 표의 반올림 값). 사이 온도는 직선으로 잇는다.
+const CRYS_T=[0,20,40,60,80,100],CRYS_COLD=10;
+const CRYS_SOL={sugar:{n:"설탕(자당)",e:"🍬",v:[179,204,238,287,362,487]},salt:{n:"소금(NaCl)",e:"🧂",v:[35.7,35.9,36.4,37.1,38.0,39.2]}};
+const crysSol=(id,T)=>{const v=CRYS_SOL[id].v;let i=0;while(i<4&&T>CRYS_T[i+1])i++;const f=(T-CRYS_T[i])/20;return v[i]+(v[i+1]-v[i])*f};
+const CR={id:"sugar",g:12,T:80,last:null};   // g 는 20 g 단위 칸 수
+function crysRun(){
+  const g=CR.g*20,S1=crysSol(CR.id,CR.T),S2=crysSol(CR.id,CRYS_COLD),dissolved=Math.min(g,S1),leftHot=Math.max(0,g-S1),cryst=Math.max(0,dissolved-S2);
+  return{g,S1,S2,dissolved,leftHot,cryst,still:dissolved-cryst};
+}
+function winCrystalPond(){
+  openWin("💧 결정 연못 — 용해도 실험",b=>{
+    b.append(el("div","note","물 <b>100 g</b>을 야영지 화로로 데워 시료를 녹인 뒤, 연못 물(<b>10 °C</b>)에 담가 식혀요. 용해도를 넘어 녹아 있던 양은 <b>결정</b>이 돼요. (재료는 쓰지 않는 모형 실험이에요.)"));
+    const r0=el("div","row");for(const k in CRYS_SOL){const bt=el("button","btn"+(CR.id===k?" on":""),CRYS_SOL[k].e+" "+CRYS_SOL[k].n);bt.onclick=()=>{CR.id=k;CR.last=null;refreshWin()};r0.append(bt)}
+    const r1=el("div","row");r1.append(el("b","","넣을 양"),stepper(()=>CR.g,v=>CR.g=v,1,25,v=>`${v*20} g`,()=>{CR.last=null;refreshWin()}));
+    const r2=el("div","row");r2.append(el("b","","데운 물 온도"),stepper(()=>CR.T/20,v=>CR.T=v*20,1,5,v=>`${v*20} °C`,()=>{CR.last=null;refreshWin()}));
+    b.append(r0,r1,r2);
+    const go=el("button","btn on","연못에 담가 식히기");
+    go.onclick=()=>{const r=crysRun();let m;
+      if(r.cryst>=20&&CR.id==="sugar"){m="✨ 연못 바닥에 투명한 결정이 자랐어요!";if(!S.flags.crysDone){S.flags.crysDone=1;S.coins+=30;learn("solubility");m+=" 첫 성공 🪙 +30 · 도감에 ‘용해도와 결정 석출’ 기록";save()}else learn("solubility")}
+      else if(r.cryst<2)m=CR.id==="salt"?"거의 결정이 생기지 않았어요. 소금은 온도를 바꿔도 용해도가 거의 그대로예요.":"식혀도 결정이 거의 안 생겼어요. 더 뜨거운 물에 더 많이 녹여 보세요.";
+      else m="결정이 조금 생겼어요. 양이나 온도를 바꿔 비교해 보세요.";
+      CR.last={...r,id:CR.id,T:CR.T,m};refreshWin()};
+    b.append(go);
+    const L=CR.last;
+    if(L){const nm=CRYS_SOL[L.id].n,c=el("div","note");
+      c.innerHTML=`<b>${L.m}</b><br>${L.T} °C 용해도 <b>${L.S1.toFixed(0)} g</b> / 물 100 g → 녹은 양 <b>${L.dissolved.toFixed(0)} g</b>`+(L.leftHot>0?` (<b>${L.leftHot.toFixed(0)} g</b>은 뜨거울 때도 못 녹고 남음)`:" (모두 녹음)")+`<br>`
+        +`${CRYS_COLD} °C 용해도 <b>${L.S2.toFixed(0)} g</b> → 녹아 있을 수 있는 양 ${L.still.toFixed(0)} g, <b>석출된 결정 ${L.cryst.toFixed(0)} g</b><br>`
+        +`석출량 = (뜨거울 때 녹은 양) − (식은 뒤 용해도) = ${L.dissolved.toFixed(0)} − ${L.S2.toFixed(0)}`;b.append(c)}
+    const tb=el("div","note");tb.innerHTML="<b>용해도 표 (g/물 100 g)</b><br>온도 "+CRYS_T.join("·")+" °C<br>🍬 설탕 "+CRYS_SOL.sugar.v.join(" · ")+"<br>🧂 소금 "+CRYS_SOL.salt.v.join(" · ");b.append(tb);
+    b.append(el("div","note","⚠ 게임 속 모형이에요. 표의 값은 반올림한 값이고, 사이 온도는 직선으로 이은 근삿값이에요. 실제 결정은 불순물·식히는 속도에 따라 달라져요."));
   },620);
 }
 function pickDeco(p){S.placed=S.placed.filter(q=>q!==p);give(p.id,1)}
@@ -4290,6 +4324,7 @@ function buildCaveOnce(){
   for(let x=4;x<=8;x++)cv("fence",x,14,1,1);for(let x=12;x<=16;x++)cv("fence",x,14,1,1);for(let x=5;x<=8;x++)cv("fence",x,21,1,1);
   // 폭포(다리 아래)·출구
   cv("falls",21,19,2,3,{},false);cv("exitarch",8,29,3,2,{},false);
+  CAVE.inter.push({rx:15*16,ry:24*16,rw:32,rh:48,label:()=>"💧 결정 연못 (용해도 실험)",act:()=>winCrystalPond()});
   CAVE.inter.push({rx:8*16,ry:28*16+8,rw:48,rh:24,label:()=>"🌤️ 동굴 밖으로 나가기",act:()=>leaveCave()});
   // 고대 유적: 문과 기둥, 수호상, 화로, 계단, 제단, 불 켜진 아치
   cv("door",34,0,5,4,{},false);cv("pillar",32,1,1,3,{},false);cv("pillar",40,1,1,3,{},false);
